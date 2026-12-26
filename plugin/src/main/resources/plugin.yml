@@ -1,0 +1,17 @@
+name: Minigames
+version: 1.0.0
+main: dev.minigames.Main
+api-version: '26.1'
+description: Minigame network in one plugin
+commands:
+  play: {description: Open the game selector, aliases: [games, menu]}
+  duel: {description: "Challenge a player: /duel <player> [kit]"}
+  accept: {description: Accept a duel}
+  leave: {description: Leave your game or queue, aliases: [l, lobby, hub]}
+  spectate: {description: "Watch a player: /spectate <player>", aliases: [spec]}
+  party: {description: "Party: /party <invite|accept|leave|list> [player]", aliases: [p]}
+  stats: {description: Show your stats}
+  savekit: {description: Save the kit layout you are editing}
+  mg: {description: "Admin: /mg <start|stop|setkit|resetkit>", permission: minigames.admin}
+permissions:
+  minigames.admin: {default: op}
