@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+Needs Java 25. There is no test suite and no linter.
+
+- `./gradlew build` builds both jars; this is all CI runs.
+- `./gradlew :plugin:build` builds only `plugin/build/libs/Minigames.jar`.
+- `./start.sh` rebuilds the panel jar if any source is newer, then opens the desktop panel. Its **Start server** button installs the bundled plugin into `server/plugins/`, overwriting the one there.
+
+Pushing a tag such as `v1.0.0` publishes both jars as a GitHub release.
+
+To check plugin behaviour, run it on a real Paper server. Use a copy outside the repo on another port: `server/` is the user's live server (git-ignored), with their stats and settings.
+
+## Git
+
+The project is on GitHub at `therohero/minigames`, which is public. Commit straight to `main` and push on your own whenever it is a good time, without waiting to be asked: for example when a feature or fix is finished, builds and has been checked. Do not push broken or half-finished work.
+
+## Architecture
+
+Two Gradle modules:
+
+- `plugin/`: the Paper 26.3 plugin with all games. One flat package, `dev.minigames`.
+- `panel/`: a Swing (FlatLaf) app that downloads Paper, runs it as a child process and shares it through e4mc or cloudflared (`Link` implementations). Its fat jar contains the plugin jar under `bundled/`.
+
+**Panel and plugin** talk over loopback HTTP. `Server` (panel) picks a free port and a random token and passes them as `MINIGAMES_PORT` and `MINIGAMES_TOKEN`; `Control` (plugin) serves `/state` and `/action`, running each request on the main thread. Without those variables the plugin runs with no control API. A new panel feature usually needs changes in both `Control` and `Window`.
+
+**Matches.** `Game` owns the lifecycle (BUILDING, WAITING, STARTING, RUNNING, ENDING), joining, spectating, borders, kills and wins. Subclasses supply `build`, `spawn`, `onStart`, optional hooks, and rule fields such as `hunger`, `regen` and `oldPvp`. Two-player games extend `Versus` (points, instant respawn, time limit); `Wall` adds a clickable grid and `Turns` adds turns on top of it.
+
+**Registering games.** Every game is a `GameType` in the `Manager` constructor, with its settings as name/default pairs. Those settings are saved in the config and appear in the panel's Games page automatically; allowed ranges are checked in `Control.act`. Duels are the exception: they start from the queue in `Manager` with explicit teams, not through the factory.
+
+**Arenas.** Matches share worlds. Each claims a slot centred on `x = slot * 1024` (`ox`), and slots are never reused while the server runs, so arenas are not cleaned up. Use `Game.at(...)` for coordinates relative to the arena centre. `build` only records blocks in a `Build`, which places them over several ticks. Manhunt creates its own worlds per match, and Death Swap uses the normal terrain of `mg_swap`.
+
+**Events.** `Events` is the main listener: it finds the match for a player or location through `Manager` and calls the hooks on `Game`. Put game rules in those hooks rather than in new listeners. Deaths are intercepted before they happen and become `Game.death`, so vanilla death logic does not run.
+
+**Text** is MiniMessage, through `U.t` and `U.msg`. `U.reset` returns a player to a clean state between phases.
+
+## Duel kits
+
+- `Kits` defines every kit as a 41-slot array: 0-8 hotbar, 9-35 inventory from the top row, 36-39 boots to helmet, 40 offhand. `Flag`s set the match rules, for example `BUILD` for placing and breaking blocks.
+- `/mg setkit` overrides a built-in kit in `kits.yml`. Player layouts are saved in `stats.yml` and are used only if they still hold exactly the kit's items.
+- Kits with `Flag.CUSTOM` (Vanilla, Minecart, Bed, Diamond Vanilla) can be built by players in `KitRoom`. Each needs an entry in `KitRules`, which is checked when an item is taken, on save, and again when the kit is given.
+- MCTiers and SubTiers kits must match the official ones, not be approximated. SubTiers publishes them at `subtiers.net/rankings/<mode>/info` (the text is in the page's JavaScript, not the HTML). Comments in `Kits` mark what the source does not specify.
+- `plugin/src/main/resources/items-1.15.txt` lists the items allowed by Diamond Vanilla's "before 1.16" rule. Every line must be a current `Material` name, or `KitRules` fails to load.
