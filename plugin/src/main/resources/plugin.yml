@@ -11,6 +11,7 @@ commands:
   spectate: {description: "Watch a player: /spectate <player>", aliases: [spec]}
   party: {description: "Party: /party <invite|accept|leave|list> [player]", aliases: [p]}
   stats: {description: Show your stats}
+  kitroom: {description: "Build your own kit: /kitroom [vanilla|minecart|bed|dia_crystal]", aliases: [kit]}
   savekit: {description: Save the kit layout you are editing}
   mg: {description: "Admin: /mg <start|stop|setkit|resetkit>", permission: minigames.admin}
 permissions:

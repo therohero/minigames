@@ -9,7 +9,7 @@ Needs Java 25. `cloudflared` is only needed for the Cloudflare option.
 
 ## Games
 
-BedWars, SkyWars, Pillars of Fortune, Duels (28 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, Manhunt, One in the Chamber, Gun Game.
+BedWars, SkyWars, Pillars of Fortune, Duels (29 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, Manhunt, One in the Chamber, Gun Game.
 
 For exactly two players: Connect Four, Tic Tac Toe, Gomoku, Reversi, Memory, Quick Hit, Quake, Snowball Fight, Knockout, King of the Hill,
 Paint Floor, Parkour Race, Mine Race, Target Shoot.
@@ -21,7 +21,10 @@ Each match creates its own Overworld, Nether and End and deletes them afterwards
 
 Turn games on or off and change their settings on the panel's **Games** page. Changes apply from the next match.
 
-Duel kits: all 8 MCTiers modes, all 12 SubTiers modes, and 8 more. To correct a kit, become operator, collect the items
+Duel kits: all 9 MCTiers modes, all 12 SubTiers modes, and 8 more. The MCTiers kits follow the official testing kits. In Vanilla,
+Minecart, Bed and Diamond Vanilla every player can build their own with `/kitroom`, within the kit rules of MCTiers or SubTiers. The SubTiers kits follow the kit pages on
+subtiers.net. It has only rules for Bed, so that kit is made up to fit them, and it does not show the enchantments for Minecart and
+Diamond Vanilla. To correct a kit, become operator, collect the items
 in creative mode, then run `/mg setkit <kit>`. `/mg resetkit <kit>` goes back to the built-in one.
 
 ## Playing with friends
@@ -36,7 +39,7 @@ Everyone who joins through e4mc or Cloudflare appears as 127.0.0.1, so ban by na
 
 ## Commands
 
-`/play [game]`, `/duel <player> [kit]`, `/accept`, `/leave`, `/spectate <player>`, `/party invite|accept|leave|list`, `/stats`
+`/play [game]`, `/duel <player> [kit]`, `/accept`, `/leave`, `/spectate <player>`, `/party invite|accept|leave|list`, `/stats`, `/kitroom`, `/savekit`
 Admins: `/mg start|stop [id]`, `/mg setkit|resetkit <kit>`
 
 ## Code

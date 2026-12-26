@@ -110,6 +110,8 @@ final class Duel extends Game {
     @Override void explode(List<Block> blocks) { if (!kit.has(Flag.BUILD)) blocks.clear(); }
 
     @Override void interact(PlayerInteractEvent e) {
+        // Ender chests keep their items between matches, which would get around the kit rules.
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock().getType() == Material.ENDER_CHEST) e.setUseInteractedBlock(Event.Result.DENY);
         // Beds only explode in the Nether, so this kit does it by hand.
         if (kit.has(Flag.BEDS) && e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock().getBlockData() instanceof Bed bed && !e.getPlayer().isSneaking()) {
             e.setUseInteractedBlock(Event.Result.DENY);

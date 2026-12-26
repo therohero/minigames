@@ -46,6 +46,7 @@ final class Commands implements TabExecutor {
             }
             case "party" -> main.parties.command(p, a);
             case "stats" -> main.lobby.stats(p);
+            case "kitroom" -> main.lobby.kitRoom(p, a.length > 0 ? a[0].toLowerCase() : null);
             case "savekit" -> main.lobby.saveEdit(p);
             default -> { return false; }
         }
@@ -77,6 +78,7 @@ final class Commands implements TabExecutor {
             case "duel2" -> main.kits.all().stream().map(Kit::id).toList();
             case "duel1", "spectate1", "party2" -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
             case "party1" -> List.of("invite", "accept", "leave", "list");
+            case "kitroom1" -> Arrays.stream(KitRules.values()).map(r -> r.kit).toList();
             case "mg1" -> List.of("start", "stop", "setkit", "resetkit");
             case "mg2" -> a[0].endsWith("kit") ? main.kits.all().stream().map(Kit::id).toList() : List.of();
             default -> List.of();

@@ -182,6 +182,7 @@ final class Events implements Listener {
     @EventHandler public void drop(PlayerDropItemEvent e) {
         Player p = e.getPlayer();
         Game g = of(p);
+        if (main.lobby.building(p)) { e.getItemDrop().remove(); return; } // throws it away
         if (!playing(g, p) || !g.itemDrops) { if (!admin(p)) e.setCancelled(true); }
         else if (g instanceof Manhunt && Manhunt.isTracker(e.getItemDrop().getItemStack())) e.setCancelled(true);
         else if (g instanceof BedWars && (e.getItemDrop().getItemStack().getType() == Material.WOODEN_SWORD || e.getItemDrop().getItemStack().getType().name().endsWith("AXE"))) e.setCancelled(true);

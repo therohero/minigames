@@ -77,7 +77,8 @@ final class Lobby {
         Player p = e.getPlayer();
         if (p.getGameMode() == GameMode.CREATIVE) return;
         e.setCancelled(true);
-        if (!e.getAction().isRightClick() || editing.containsKey(p)) return;
+        if (!e.getAction().isRightClick()) return;
+        if (editing.containsKey(p)) { if (building(p)) KitRoom.open(p); return; }
         switch (e.getMaterial()) {
             case COMPASS -> gameMenu(p);
             case DIAMOND_SWORD -> duelMenu(p);
@@ -110,7 +111,7 @@ final class Lobby {
             for (int i = 0; i < l.size(); i++) {
                 Kit k = l.get(i);
                 int waiting = Main.get().games.queues.entrySet().stream().filter(q -> q.getKey().kit().equals(k.id())).mapToInt(q -> q.getValue().stream().mapToInt(List::size).sum()).sum();
-                m.set(row * 9 + i % 9 + (i / 9) * 9, U.item(k.icon(), 1, "<aqua><bold>" + k.name(), "<dark_gray>" + group, "In queue: <white>" + waiting, hint), c -> { p.closeInventory(); pick.accept(k, c.isRightClick()); });
+                m.set(row * 9 + i % 9 + (i / 9) * 9, U.item(k.icon(), 1, "<aqua><bold>" + k.name(), "<dark_gray>" + group, "In queue: <white>" + waiting, hint, k.has(Kits.Flag.CUSTOM) ? "<green>Build your own with /kitroom " + k.id() : ""), c -> { p.closeInventory(); pick.accept(k, c.isRightClick()); });
             }
             row += (l.size() + 8) / 9;
         }
@@ -125,17 +126,46 @@ final class Lobby {
         p.getInventory().clear();
         Main.get().kits.apply(p, k);
         editing.put(p, k.id());
+        if (building(p)) {
+            U.msg(p, "<green>Build your own kit. Right-click with any item or use <click:run_command:/kitroom><gold><bold>[KIT ROOM]</bold></click> for items, then <click:run_command:/savekit><gold><bold>[SAVE]</bold></click> <gray>or</gray> <click:run_command:/leave><red>[cancel]</click>");
+            KitRoom.open(p);
+            return;
+        }
         U.msg(p, "<green>Arrange your inventory, then <click:run_command:/savekit><gold><bold>[SAVE]</bold></click> <gray>or</gray> <click:run_command:/leave><red>[cancel]</click>");
+    }
+    /** Whether the player is editing a kit whose items they choose themselves. */
+    boolean building(Player p) { return editing.containsKey(p) && Main.get().kits.get(editing.get(p)).has(Kits.Flag.CUSTOM); }
+    /** The rules of the kit the player is building. */
+    KitRules rules(Player p) {
+        KitRules r = KitRules.of(editing.getOrDefault(p, ""));
+        return r == null ? KitRules.VANILLA : r;
+    }
+    /** Opens the kit room for a kit, or lets the player choose one if id is null. */
+    void kitRoom(Player p, String id) {
+        if (Main.get().games.of(p) != null) { U.msg(p, "<red>Use /leave first."); return; }
+        if (building(p) && (id == null || id.equals(editing.get(p)))) { KitRoom.open(p); return; }
+        if (building(p)) { U.msg(p, "<red>You are building another kit. Use /savekit or /leave first."); return; }
+        if (id != null && KitRules.of(id) == null) { U.msg(p, "<red>You can build your own kit for: " + String.join(", ", Arrays.stream(KitRules.values()).map(r -> r.kit).toList())); return; }
+        if (id != null) { edit(p, Main.get().kits.get(id)); return; }
+        Menu m = new Menu("Build your own kit", 1);
+        for (KitRules r : KitRules.values()) {
+            Kit k = Main.get().kits.get(r.kit);
+            m.set(r.ordinal() * 2 + 1, U.item(k.icon(), 1, "<aqua><bold>" + k.name(), r.text), c -> { p.closeInventory(); kitRoom(p, r.kit); });
+        }
+        m.open(p);
     }
     void saveEdit(Player p) {
         String id = editing.get(p);
         if (id == null) { U.msg(p, "<red>You are not editing a kit."); return; }
         p.closeInventory();
         ItemStack[] now = Kits.snapshot(p);
-        if (!Kits.same(now, Main.get().kits.items(Main.get().kits.get(id)))) { U.msg(p, "<red>The items no longer match the kit, so nothing was saved."); send(p); return; }
+        if (building(p)) {
+            String bad = rules(p).problem(now);
+            if (bad != null) { U.msg(p, "<red>Not saved: " + bad + "."); return; }
+        } else if (!Kits.same(now, Main.get().kits.items(Main.get().kits.get(id)))) { U.msg(p, "<red>The items no longer match the kit, so nothing was saved."); send(p); return; }
         Main.get().stats.raw(p.getUniqueId(), "layout." + id, Arrays.asList(now));
         send(p);
-        U.msg(p, "<green>Layout saved.");
+        U.msg(p, "<green>Kit saved.");
     }
 
     private void spectateMenu(Player p) {
