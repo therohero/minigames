@@ -295,6 +295,7 @@ final class SkyWars extends Game {
         l.add(gear(IRON_PICKAXE, 40, 2));
         l.add(of(IRON_INGOT, amount(4, 8)));
         l.add(of(DIAMOND, amount(1, 3)));
+        fireAndWater(l, 1);
         for (int i = amount(4, 8); i > 0; i--) extra(l, 1);
         return l;
     }
@@ -303,6 +304,7 @@ final class SkyWars extends Game {
         List<ItemStack> l = new ArrayList<>(List.of(blocks(), of(IRON_INGOT, amount(6, 12)), of(DIAMOND, amount(2, 4))));
         for (int i = 0; i < 3; i++) l.add(chance(4) ? gear(Material.valueOf("NETHERITE" + ARMOR[U.RND.nextInt(4)]), 20, 1) : armor(U.RND.nextInt(4), "IRON", "DIAMOND"));
         l.add(gear(pick(IRON_SWORD, DIAMOND_SWORD, DIAMOND_AXE, DIAMOND_PICKAXE), 50, 2));
+        fireAndWater(l, 2);
         if (chance(20)) l.add(of(NETHERITE_INGOT));
         for (int i = 0; i < 5; i++) extra(l, 2);
         return l;
@@ -310,6 +312,7 @@ final class SkyWars extends Game {
     /** Tier 3, the whole middle: diamond and netherite gear, healing and utility. */
     static List<ItemStack> middleLoot(int chests) {
         List<ItemStack> l = new ArrayList<>();
+        fireAndWater(l, 3);
         for (int i = 0; i < chests; i++) {
             l.add(gear(Material.valueOf((chance(20) ? "NETHERITE" : "DIAMOND") + ARMOR[i % 4]), 65, 3));
             if (i % 2 == 0) l.add(gear(chance(20) ? pick(NETHERITE_SWORD, NETHERITE_AXE) : pick(DIAMOND_SWORD, DIAMOND_AXE), 70, 3));
@@ -319,6 +322,8 @@ final class SkyWars extends Game {
         }
         return l;
     }
+    /** Every island has these, whatever else it rolls. */
+    private static void fireAndWater(List<ItemStack> l, int tier) { l.add(of(WATER_BUCKET)); l.add(of(LAVA_BUCKET)); l.add(gear(FLINT_AND_STEEL, 20, tier)); }
     /** One random useful item; higher tiers get more and better ones. */
     private static void extra(List<ItemStack> l, int tier) {
         switch (U.RND.nextInt(12)) {
