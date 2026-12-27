@@ -3,3 +3,4 @@ build/
 server/
 panel.json
 *.log
+__pycache__/

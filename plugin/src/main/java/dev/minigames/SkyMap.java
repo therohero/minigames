@@ -5,12 +5,12 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Leaves;
 import org.bukkit.util.BlockVector;
 
-import java.io.File;
+import java.io.*;
 import java.util.*;
 
 /**
- * A SkyWars map from a structure file in plugins/Minigames/skywars, centred on the arena.
- * A structure void marks where a player starts; the chests, barrels and ores follow from the distance to those and to the middle.
+ * A SkyWars map from a structure file, centred on the arena: the built-in ones and those in plugins/Minigames/skywars.
+ * A structure void marks a start, and the player stands on the ground below it; the chests, barrels and ores follow from the distance to those and to the middle.
  */
 final class SkyMap {
     private static final int BOTTOM = 44, START = 13, MIDDLE = 14;
@@ -31,20 +31,26 @@ final class SkyMap {
     /** Whether the builder already placed ores of this kind. */
     final boolean diamonds, iron;
 
+    /** Made by tools/skywars_maps.py. A file with the same name in the folder replaces one. */
+    private static final List<String> BUILT_IN = List.of("overgrown", "peaks", "dubai", "fox", "pirates", "tribes", "lyra");
     private static List<SkyMap> all;
     private static SkyMap last;
     /** A random map with a start for at least this many players, or null if there is none. */
     static SkyMap random(int players) {
         if (all == null) {
             all = new ArrayList<>();
-            File[] files = new File(Main.get().getDataFolder(), "skywars").listFiles((d, n) -> n.endsWith(".nbt"));
-            if (files != null) for (File f : files) {
-                try {
-                    SkyMap m = new SkyMap(f);
+            Set<String> names = new TreeSet<>(BUILT_IN);
+            File dir = new File(Main.get().getDataFolder(), "skywars");
+            String[] files = dir.list((d, n) -> n.endsWith(".nbt"));
+            if (files != null) for (String f : files) names.add(f.substring(0, f.length() - 4));
+            for (String n : names) {
+                File f = new File(dir, n + ".nbt");
+                try (InputStream in = f.exists() ? new FileInputStream(f) : Main.get().getResource("skywars/" + n + ".nbt")) {
+                    SkyMap m = new SkyMap(n, in);
                     if (m.seats.size() < 2) throw new IllegalArgumentException("it needs a structure void at every start, at least 2");
                     if (m.drops.isEmpty()) throw new IllegalArgumentException("it has no chest or open ground in the middle");
                     all.add(m);
-                } catch (Exception e) { Main.get().getLogger().warning("SkyWars map " + f.getName() + " not loaded: " + e.getMessage()); }
+                } catch (Exception e) { Main.get().getLogger().warning("SkyWars map " + n + " not loaded: " + e.getMessage()); }
             }
         }
         List<SkyMap> fit = all.stream().filter(m -> m.seats.size() >= players).toList();
@@ -54,10 +60,10 @@ final class SkyMap {
         return last = m;
     }
 
-    private SkyMap(File f) throws java.io.IOException {
-        String n = f.getName().replace(".nbt", "").replace('_', ' ');
+    private SkyMap(String file, InputStream in) throws IOException {
+        String n = file.replace('_', ' ');
         name = n.substring(0, 1).toUpperCase() + n.substring(1);
-        var s = Bukkit.getStructureManager().loadStructure(f);
+        var s = Bukkit.getStructureManager().loadStructure(in);
         BlockVector size = s.getSize();
         int cx = size.getBlockX() / 2, cz = size.getBlockZ() / 2;
         radius = Math.max(cx, cz) + 8;
@@ -70,6 +76,8 @@ final class SkyMap {
             if (d instanceof Leaves l) l.setPersistent(true); // or trees without a trunk would decay
             parts.add(new Part(x, y, z, d));
         }
+        seats.replaceAll(v -> new Spot(v.x, 1 + parts.stream().filter(p -> p.x == v.x && p.z == v.z && p.y < v.y && p.data.getMaterial().isSolid()).mapToInt(Part::y).max()
+                .orElseThrow(() -> new IllegalArgumentException("there is no ground below a start")), v.z));
         seats.sort(Comparator.comparingDouble(p -> Math.atan2(p.z, p.x))); // neighbours next to each other
         for (int i = 0; i < seats.size() + 2; i++) rock.add(new ArrayList<>());
 

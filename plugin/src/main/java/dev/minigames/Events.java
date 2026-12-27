@@ -11,6 +11,7 @@ import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
+import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
 import org.bukkit.inventory.ItemStack;
 
 /** Routes server events to the match they belong to, and protects everything else. */
@@ -79,6 +80,15 @@ final class Events implements Listener {
         if (e.getTarget() instanceof Player p && main.games.at(p.getLocation()) instanceof BedWars b && b.team.containsKey(p) && b.ownMob(e.getEntity(), p)) e.setCancelled(true);
     }
 
+    /** SkyWars before PvP is on: no pushing, pulling or splashing others off their island either. */
+    private boolean spared(Entity victim, Object by) {
+        if (by instanceof Projectile s) by = s.getShooter();
+        return victim instanceof Player p && by != p && of(p) instanceof SkyWars s && playing(s, p) && !s.pvp;
+    }
+    @EventHandler(ignoreCancelled = true) public void push(EntityPushedByEntityAttackEvent e) { if (spared(e.getEntity(), e.getPushedBy())) e.setCancelled(true); }
+    @EventHandler(ignoreCancelled = true) public void pull(PlayerFishEvent e) { if (e.getState() == PlayerFishEvent.State.CAUGHT_ENTITY && spared(e.getCaught(), e.getPlayer())) e.setCancelled(true); }
+    @EventHandler(ignoreCancelled = true) public void splash(PotionSplashEvent e) { for (LivingEntity v : e.getAffectedEntities()) if (spared(v, e.getEntity())) e.setIntensity(v, 0); }
+
     // ---- movement ----
     @EventHandler(ignoreCancelled = true) public void move(PlayerMoveEvent e) {
         Player p = e.getPlayer();
@@ -86,7 +96,7 @@ final class Events implements Listener {
         if (g == null) { if (e.getTo().getY() < Lobby.Y - 25) main.lobby.send(p); return; }
         if (g.players.contains(p) && g.state.ordinal() < State.RUNNING.ordinal() && g.state != State.BUILDING) {
             if (g.frozenStart && (e.getTo().getX() != e.getFrom().getX() || e.getTo().getZ() != e.getFrom().getZ())) { Location l = e.getFrom().clone(); l.setDirection(e.getTo().getDirection()); e.setTo(l); }
-            else if (e.getTo().getY() < g.spawn(0).getY() - 6) e.setTo(g.spawn(g.seat.get(p)));
+            else if (e.getTo().getY() < g.spawn(g.seat.get(p)).getY() - 6) e.setTo(g.spawn(g.seat.get(p)));
             return;
         }
         if (g.state == State.ENDING && e.getTo().getY() < g.killY && g.players.contains(p)) { g.toSpectator(p); return; }

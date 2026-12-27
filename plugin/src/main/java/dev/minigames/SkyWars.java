@@ -2,6 +2,7 @@ package dev.minigames;
 
 import io.papermc.paper.potion.SuspiciousEffectEntry;
 import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.*;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
@@ -27,7 +28,7 @@ import static dev.minigames.U.*;
 import static org.bukkit.Material.*;
 import static org.bukkit.enchantments.Enchantment.*;
 
-/** Island SkyWars in the GommeHD style: glass cages, starter kits, 1.21 combat, three chest tiers, refills and a lootdrop. */
+/** Island SkyWars in the GommeHD style: starter kits, a peaceful start, 1.21 combat, three chest tiers, refills and a lootdrop. */
 final class SkyWars extends Game {
     private static final int TOP = 70, MIDDLE = 15;
     record SkyKit(String name, Material icon, int price, String desc, Supplier<ItemStack[]> items) {}
@@ -81,8 +82,6 @@ final class SkyWars extends Game {
             chest(b, x - 4, TOP + 1, z, 1, i);
             chest(b, x, TOP + 1, z - 4, 1, i);
             chest(b, x - 3, TOP + 1, z + 3, 1, i);
-            // cage above the island
-            cage(b, x, TOP + 10, z);
         }
         // tier 2 islands, halfway to the middle and between the start islands
         int between = Math.max(4, max);
@@ -113,7 +112,6 @@ final class SkyWars extends Game {
     private void buildMap(Build b) {
         for (SkyMap.Part p : map.parts) b.set(p.x(), p.y(), p.z(), p.data());
         for (SkyMap.Box c : map.boxes) chests.add(new int[]{c.x(), c.y(), c.z(), c.tier(), c.island()});
-        for (SkyMap.Spot s : map.seats) cage(b, s.x(), s.y(), s.z());
         int starts = map.seats.size();
         for (int i = 0; i < starts + 2; i++) {
             List<SkyMap.Spot> rock = new ArrayList<>(map.rock.get(i));
@@ -121,11 +119,6 @@ final class SkyWars extends Game {
             int diamonds = map.diamonds ? 0 : i < starts ? 2 : 10, iron = map.iron ? 0 : i < starts ? 6 : 30;
             for (int k = 0; k < Math.min(diamonds + iron, rock.size()); k++) b.set(rock.get(k).x(), rock.get(k).y(), rock.get(k).z(), k < diamonds ? DIAMOND_ORE : IRON_ORE);
         }
-    }
-    /** A glass cage; y is where the player stands. */
-    private static void cage(Build b, int x, int y, int z) {
-        b.box(x - 1, y - 1, z - 1, x + 1, y + 3, z + 1, GLASS);
-        b.box(x, y, z, x, y + 2, z, AIR);
     }
     /** Buries ores two and three blocks under the grass, each in its own spot. */
     private static void ores(Build b, int x, int z, int r, int diamonds, int iron) {
@@ -137,12 +130,15 @@ final class SkyWars extends Game {
     private void chest(Build b, int x, int y, int z, int tier, int island) { b.set(x, y, z, pick(CHEST, BARREL)); chests.add(new int[]{x, y, z, tier, island}); }
 
     @Override Location spawn(int s) {
-        if (map == null) return ring(s, max, ringR, TOP + 10);
+        if (map == null) return ring(s, max, ringR, TOP + 1);
         SkyMap.Spot p = map.seats.get(s * map.seats.size() / max); // spread out when fewer may join
         return facing(p.x() + .5, p.y(), p.z() + .5);
     }
 
-    @Override void onWait(Player p) { p.getInventory().setItem(0, item(CHEST, 1, "<gold>Choose a kit <gray>(right-click)")); }
+    @Override void onWait(Player p) {
+        attr(p, Attribute.JUMP_STRENGTH, 0); // held in place until the start
+        p.getInventory().setItem(0, item(CHEST, 1, "<gold>Choose a kit <gray>(right-click)"));
+    }
     @Override void interact(PlayerInteractEvent e) {
         if (state == State.RUNNING) { if (e.getAction().isRightClick() && "fireball".equals(special(e.getItem()))) throwFireball(e); return; }
         if (state.ordinal() < State.RUNNING.ordinal() && e.getAction() != Action.PHYSICAL && e.getPlayer().getInventory().getItemInMainHand().getType() == CHEST) { e.setCancelled(true); kitMenu(e.getPlayer()); }
@@ -169,20 +165,31 @@ final class SkyWars extends Game {
 
     @Override void onStart() {
         fillChests();
-        for (Player p : players) {
-            Location l = spawn(seat.get(p));
-            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 3; y++) for (int z = -1; z <= 1; z++) l.clone().add(x, y, z).getBlock().setType(AIR);
-            p.setNoDamageTicks(100);
-            give(p, chosen.getOrDefault(p, KITS.get(0)).items.get());
-        }
-        fallDamage = false;
-        U.later(100, () -> fallDamage = true);
+        for (Player p : players) give(p, chosen.getOrDefault(p, KITS.get(0)).items.get());
+        pvp = grace() <= 0;
+        if (!pvp) say("<green><bold>PvP is off for " + grace() + " seconds.</bold> <gray>Loot your island!");
     }
+    private int grace() { return type.opt("graceSeconds"); }
+    private int refillEvery() { return Math.max(30, type.opt("refillSeconds")); }
+    /** Whether to announce something this many seconds ahead. */
+    private static boolean soon(int left) { return left == 30 || left == 10 || left > 0 && left <= 5; }
 
     @Override void onSecond() {
         track();
-        int refill = Math.max(30, type.opt("refillSeconds"));
-        if (time % refill == 0) { fillChests(); say("<gold><bold>All chests have been refilled!"); players.forEach(p -> sound(p, Sound.BLOCK_CHEST_OPEN, 1)); }
+        if (!pvp) {
+            int left = grace() - time;
+            if (left <= 0) {
+                pvp = true;
+                say("<red><bold>PvP is now on!");
+                for (Player p : players) { title(p, "<red><bold>PvP ON", "<gray>Fight!", 1200); sound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1.4f); }
+            } else if (soon(left)) { say("<yellow>PvP turns on in <white>" + left + "s"); players.forEach(p -> sound(p, Sound.BLOCK_NOTE_BLOCK_HAT, 1)); }
+        }
+        int refill = refillEvery();
+        if (time % refill == 0) {
+            fillChests();
+            say("<gold><bold>All chests have been refilled!");
+            for (Player p : players) { title(p, "", "<gold>Chests refilled", 1200); sound(p, Sound.BLOCK_CHEST_OPEN, 1); }
+        } else if (refill - time % refill == 30 || refill - time % refill == 10) say("<gold>Chests refill in <white>" + (refill - time % refill) + "s");
         int drop = type.opt("lootdropSeconds"); // 0 turns it off
         if (drop > 0 && time == drop - 30) say("<light_purple><bold>A lootdrop lands in the middle in 30 seconds!");
         if (drop > 0 && time == drop) startDrop();
@@ -249,6 +256,8 @@ final class SkyWars extends Game {
         p.launchProjectile(Fireball.class, p.getLocation().getDirection().multiply(1.2), f -> { f.setYield(2.4f); f.setIsIncendiary(false); });
     }
     @Override boolean damage(Player victim, Player attacker, EntityDamageEvent e) {
+        Entity by = e.getDamageSource().getCausingEntity() != null ? e.getDamageSource().getCausingEntity() : e.getDamageSource().getDirectEntity();
+        if (!pvp && by != null && by != victim) return false; // also their wolves, creepers and TNT
         if (attacker != null && e.getDamageSource().getDirectEntity() == attacker && victim.isBlocking() && e.getFinalDamage() <= 0
                 && "shieldbreaker".equals(special(attacker.getInventory().getItemInMainHand()))) {
             var hand = victim.getActiveItemHand();
@@ -410,7 +419,8 @@ final class SkyWars extends Game {
     @Override void explode(List<Block> blocks) {}
     @Override List<String> lines(Player p) {
         List<String> l = new ArrayList<>(super.lines(p));
-        int refill = Math.max(30, type.opt("refillSeconds"));
+        if (!pvp) l.add("<white>PvP in: <green>" + clock(grace() - time));
+        int refill = refillEvery();
         l.add("<white>Refill: <yellow>" + clock(refill - time % refill));
         int drop = type.opt("lootdropSeconds") - time;
         if (drop > 0) l.add("<white>Lootdrop: <yellow>" + clock(drop));

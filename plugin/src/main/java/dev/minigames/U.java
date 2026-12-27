@@ -95,6 +95,7 @@ final class U {
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         attr(p, Attribute.MAX_HEALTH, 20);
         attr(p, Attribute.ATTACK_SPEED, 4);
+        attr(p, Attribute.JUMP_STRENGTH, .42);
         p.setAbsorptionAmount(0);
         p.setHealth(20);
         p.setFoodLevel(20);

@@ -16,8 +16,10 @@ Paint Floor, Parkour Race, Mine Race, Target Shoot.
 
 Gun Game is first to 30 kills. Each kill gives a worse weapon until you have a stick, then takes your armor away. The last kill is with a stick and no armor.
 
-SkyWars generates its islands, or plays on your own maps: put structure files (`.nbt`) with a structure void at every start into
-`server/plugins/Minigames/skywars/` and restart the server.
+SkyWars has seven maps: Overgrown, Peaks, Dubai, Fox, Pirates, Tribes and Lyra. Players start on their island and are held there until the
+match begins. PvP is off for the first 40 seconds, the chests refill every 3 minutes, a lootdrop lands in the middle and at the end the border closes in.
+To add your own maps, put structure files (`.nbt`) with a structure void at or above every start into `server/plugins/Minigames/skywars/` and
+restart the server. A file with the name of a built-in map replaces it.
 
 In Manhunt a random runner has one life to beat the Ender Dragon. The hunters get a tracking compass, start 30 seconds later and respawn when they die.
 Each match creates its own Overworld, Nether and End and deletes them afterwards.
