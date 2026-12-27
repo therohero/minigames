@@ -43,7 +43,8 @@ abstract class Game {
     boolean frozenStart = false, dropsOnDeath = false, hunger = false, oldPvp = false, pvp = true, fallDamage = true, regen = true, itemDrops = true;
 
     Game(GameType t) { this(t, Main.get().arenaWorld); }
-    Game(GameType t, World world) { type = t; max = t.max(); w = world; }
+    Game(GameType t, World world) { this(t, world, t.max()); }
+    Game(GameType t, World world, int max) { type = t; this.max = max; w = world; }
 
     abstract void build(Build b);
     abstract Location spawn(int seat);

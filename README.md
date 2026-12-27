@@ -16,6 +16,9 @@ Paint Floor, Parkour Race, Mine Race, Target Shoot.
 
 Gun Game is first to 30 kills. Each kill gives a worse weapon until you have a stick, then takes your armor away. The last kill is with a stick and no armor.
 
+SkyWars generates its islands, or plays on your own maps: put structure files (`.nbt`) with a structure void at every start into
+`server/plugins/Minigames/skywars/` and restart the server.
+
 In Manhunt a random runner has one life to beat the Ender Dragon. The hunters get a tracking compass, start 30 seconds later and respawn when they die.
 Each match creates its own Overworld, Nether and End and deletes them afterwards.
 

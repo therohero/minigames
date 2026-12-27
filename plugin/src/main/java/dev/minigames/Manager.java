@@ -103,6 +103,11 @@ final class Manager {
         Game g = games.stream().filter(x -> x.type == t && x.open() && x.players.size() + group.size() <= x.max).findFirst().orElse(null);
         if (g == null) {
             g = t.factory.apply(t);
+            int room = g.max;
+            if (group.size() > room) { // the chosen map has fewer places than the game's limit
+                group.forEach(m -> { main.lobby.send(m); U.msg(m, "<red>Your party is too big for this map, it has room for " + room + "."); });
+                return;
+            }
             games.add(g);
             g.create();
         }

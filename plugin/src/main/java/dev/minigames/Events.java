@@ -144,8 +144,8 @@ final class Events implements Listener {
         if (g == null || g.outside(e.getToBlock().getLocation().add(.5, 0, .5), 0)) e.setCancelled(true);
         else if (g instanceof BedWars && !e.getToBlock().getType().isAir() && !e.getToBlock().isLiquid()) e.setCancelled(true);
     }
-    /** Coral is a building block in SkyWars, so it must not die out of water. */
-    @EventHandler public void fade(BlockFadeEvent e) { if (e.getBlock().getType() == Material.BRAIN_CORAL_BLOCK && main.games.at(e.getBlock().getLocation()) instanceof SkyWars) e.setCancelled(true); }
+    /** Coral is a building block in SkyWars, so it must not die out of water; covered grass on its maps stays grass. */
+    @EventHandler public void fade(BlockFadeEvent e) { if ((e.getBlock().getType() == Material.BRAIN_CORAL_BLOCK || e.getBlock().getType() == Material.GRASS_BLOCK) && main.games.at(e.getBlock().getLocation()) instanceof SkyWars) e.setCancelled(true); }
     @EventHandler public void unload(ChunkUnloadEvent e) { if (e.getWorld() == main.arenaWorld || e.getWorld() == main.swapWorld) e.setSaveChunk(false); }
 
     // ---- items ----

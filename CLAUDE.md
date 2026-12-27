@@ -33,6 +33,8 @@ Two Gradle modules:
 
 **Arenas.** Matches share worlds. Each claims a slot centred on `x = slot * 1024` (`ox`), and slots are never reused while the server runs, so arenas are not cleaned up. Use `Game.at(...)` for coordinates relative to the arena centre. `build` only records blocks in a `Build`, which places them over several ticks. Manhunt creates its own worlds per match, and Death Swap uses the normal terrain of `mg_swap`.
 
+**SkyWars maps.** `SkyMap` loads structure files (`.nbt`) from `plugins/Minigames/skywars/` and each match picks one at random; without any, `SkyWars.build` generates islands. The structure's centre is the arena centre and a structure void marks each start (where the player's feet go). Chest tiers and ore spots follow from the distance to those. The maps are other people's builds, so never commit them to this public repo.
+
 **Events.** `Events` is the main listener: it finds the match for a player or location through `Manager` and calls the hooks on `Game`. Put game rules in those hooks rather than in new listeners. Deaths are intercepted before they happen and become `Game.death`, so vanilla death logic does not run.
 
 **Text** is MiniMessage, through `U.t` and `U.msg`. `U.reset` returns a player to a clean state between phases.

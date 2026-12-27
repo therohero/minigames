@@ -23,7 +23,7 @@ import static org.bukkit.enchantments.Enchantment.*;
 
 /** Island SkyWars in the GommeHD style: glass cages, starter kits, 1.21 combat, three chest tiers, refills and a lootdrop. */
 final class SkyWars extends Game {
-    private static final int TOP = 70, ISLAND_CHESTS = 3, MIDDLE = 15;
+    private static final int TOP = 70, MIDDLE = 15;
     record SkyKit(String name, Material icon, int price, String desc, Supplier<ItemStack[]> items) {}
     /** The original GommeHD kits as listed on its forum, at a hundredth of the original price. Slime's potion and boot levels and Knight's horse gear are ours. */
     static final List<SkyKit> KITS = List.of(
@@ -47,31 +47,36 @@ final class SkyWars extends Game {
             new SkyKit("Schneemann", SNOW_BLOCK, 800, "Everything for a snowman", () -> new ItemStack[]{of(SNOW_BLOCK, 3), of(CARROT), of(COAL, 5), ench(of(IRON_SHOVEL), UNBREAKING, 10)}),
             new SkyKit("Pyro", LAVA_BUCKET, 1000, "Burning gold sword, lighter and 2 lava buckets", () -> new ItemStack[]{ench(of(GOLDEN_SWORD), SHARPNESS, 2, FIRE_ASPECT, 2), ench(of(FLINT_AND_STEEL), UNBREAKING, 10), of(LAVA_BUCKET), of(LAVA_BUCKET), pot(POTION, PotionType.FIRE_RESISTANCE, 1)}));
 
-    private final List<int[]> chests = new ArrayList<>(); // chests and barrels: x, y, z, tier: 1 start island, 2 between, 3 middle
+    private final List<int[]> chests = new ArrayList<>(); // chests and barrels: x, y, z, tier (1 start island, 2 between, 3 middle), start island
     private final Map<Player, SkyKit> chosen = new HashMap<>();
     private final double ringR;
+    private final SkyMap map; // null: the generated islands
 
     SkyWars(GameType t) {
-        super(t);
+        this(t, SkyMap.random(t.min()));
+    }
+    private SkyWars(GameType t, SkyMap map) {
+        super(t, Main.get().arenaWorld, map == null ? t.max() : Math.min(t.max(), map.seats.size()));
+        this.map = map;
         frozenStart = true; dropsOnDeath = true; hunger = true; // 1.21 combat: attack cooldown, sweeping and shields
         ringR = Math.max(38, max * 24 / (2 * Math.PI));
-        radius = (int) ringR + 18;
+        radius = map == null ? (int) ringR + 18 : map.radius;
         killY = 40; maxY = 110;
     }
 
     @Override void build(Build b) {
+        if (map != null) { buildMap(b); return; }
         for (int i = 0; i < max; i++) {
             Location l = ring(i, max, ringR, 0);
             int x = l.getBlockX() - ox, z = l.getBlockZ();
             b.island(x, TOP, z, 6, 6, GRASS_BLOCK, DIRT, STONE);
             ores(b, x, z, 2, 2, 6);
             b.tree(x + 3, TOP + 1, z + 3, OAK_LOG, OAK_LEAVES);
-            chest(b, x - 4, TOP + 1, z, 1);
-            chest(b, x, TOP + 1, z - 4, 1);
-            chest(b, x - 3, TOP + 1, z + 3, 1);
+            chest(b, x - 4, TOP + 1, z, 1, i);
+            chest(b, x, TOP + 1, z - 4, 1, i);
+            chest(b, x - 3, TOP + 1, z + 3, 1, i);
             // cage above the island
-            b.box(x - 1, TOP + 9, z - 1, x + 1, TOP + 13, z + 1, GLASS);
-            b.box(x, TOP + 10, z, x, TOP + 12, z, AIR);
+            cage(b, x, TOP + 10, z);
         }
         // tier 2 islands, halfway to the middle and between the start islands
         int between = Math.max(4, max);
@@ -80,7 +85,7 @@ final class SkyWars extends Game {
             int x = (int) Math.floor(r * Math.cos(a)), z = (int) Math.floor(r * Math.sin(a));
             b.island(x, TOP, z, 3.5, 4, GRASS_BLOCK, DIRT, STONE);
             ores(b, x, z, 1, 1, 3);
-            for (int s = -1; s <= 1; s += 2) chest(b, x + 2 * s, TOP + 1, z, 2);
+            for (int s = -1; s <= 1; s += 2) chest(b, x + 2 * s, TOP + 1, z, 2, -1);
         }
         b.island(0, TOP, 0, MIDDLE, 9, GRASS_BLOCK, DIRT, STONE);
         ores(b, 0, 0, 9, 8, 20);
@@ -90,14 +95,31 @@ final class SkyWars extends Game {
         for (int s = -1; s <= 1; s += 2) {
             b.box(s * 3, TOP + 2, s * 3, s * 3, TOP + 5, s * 3, STONE_BRICKS);
             b.box(s * 3, TOP + 2, -s * 3, s * 3, TOP + 5, -s * 3, STONE_BRICKS);
-            chest(b, s * 2, TOP + 2, 0, 3);
-            chest(b, 0, TOP + 2, s * 2, 3);
-            chest(b, s * 9, TOP + 1, s * 5, 3);
-            chest(b, -s * 9, TOP + 1, s * 5, 3);
+            chest(b, s * 2, TOP + 2, 0, 3, -1);
+            chest(b, 0, TOP + 2, s * 2, 3, -1);
+            chest(b, s * 9, TOP + 1, s * 5, 3, -1);
+            chest(b, -s * 9, TOP + 1, s * 5, 3, -1);
             b.tree(s * 8, TOP + 1, -s * 9, SPRUCE_LOG, SPRUCE_LEAVES);
         }
         b.set(4, TOP + 1, 5, ANVIL);
         b.set(-4, TOP + 1, 5, SMITHING_TABLE);
+    }
+    private void buildMap(Build b) {
+        for (SkyMap.Part p : map.parts) b.set(p.x(), p.y(), p.z(), p.data());
+        for (SkyMap.Box c : map.boxes) chests.add(new int[]{c.x(), c.y(), c.z(), c.tier(), c.island()});
+        for (SkyMap.Spot s : map.seats) cage(b, s.x(), s.y(), s.z());
+        int starts = map.seats.size();
+        for (int i = 0; i < starts + 2; i++) {
+            List<SkyMap.Spot> rock = new ArrayList<>(map.rock.get(i));
+            Collections.shuffle(rock, U.RND);
+            int diamonds = i < starts ? 2 : 10, all = i < starts ? 8 : 40;
+            for (int k = 0; k < Math.min(all, rock.size()); k++) b.set(rock.get(k).x(), rock.get(k).y(), rock.get(k).z(), k < diamonds ? DIAMOND_ORE : IRON_ORE);
+        }
+    }
+    /** A glass cage; y is where the player stands. */
+    private static void cage(Build b, int x, int y, int z) {
+        b.box(x - 1, y - 1, z - 1, x + 1, y + 3, z + 1, GLASS);
+        b.box(x, y, z, x, y + 2, z, AIR);
     }
     /** Buries ores two and three blocks under the grass, each in its own spot. */
     private static void ores(Build b, int x, int z, int r, int diamonds, int iron) {
@@ -106,9 +128,13 @@ final class SkyWars extends Game {
         Collections.shuffle(spots, U.RND);
         for (int i = 0; i < diamonds + iron; i++) b.set(x + spots.get(i)[0], TOP - spots.get(i)[1], z + spots.get(i)[2], i < diamonds ? DIAMOND_ORE : IRON_ORE);
     }
-    private void chest(Build b, int x, int y, int z, int tier) { b.set(x, y, z, pick(CHEST, BARREL)); chests.add(new int[]{x, y, z, tier}); }
+    private void chest(Build b, int x, int y, int z, int tier, int island) { b.set(x, y, z, pick(CHEST, BARREL)); chests.add(new int[]{x, y, z, tier, island}); }
 
-    @Override Location spawn(int s) { return ring(s, max, ringR, TOP + 10); }
+    @Override Location spawn(int s) {
+        if (map == null) return ring(s, max, ringR, TOP + 10);
+        SkyMap.Spot p = map.seats.get(s * map.seats.size() / max); // spread out when fewer may join
+        return facing(p.x() + .5, p.y(), p.z() + .5);
+    }
 
     @Override void onWait(Player p) { p.getInventory().setItem(0, item(CHEST, 1, "<gold>Choose a kit <gray>(right-click)")); }
     @Override void interact(PlayerInteractEvent e) {
@@ -159,16 +185,19 @@ final class SkyWars extends Game {
 
     // ---- lootdrop ----
     private BlockDisplay falling;
+    private int dropFloor;
     private void startDrop() {
-        int[] c = new int[][]{{10, 0}, {-10, 0}, {0, 10}, {0, -10}}[U.RND.nextInt(4)];
-        falling = w.spawn(at(c[0], TOP + 41, c[1]), BlockDisplay.class, d -> { d.setBlock(CHEST.createBlockData()); d.setGlowing(true); d.setTeleportDuration(1); });
+        int[] c = new int[][]{{10, TOP, 0}, {-10, TOP, 0}, {0, TOP, 10}, {0, TOP, -10}}[U.RND.nextInt(4)];
+        if (map != null) { SkyMap.Spot s = map.drops.get(U.RND.nextInt(map.drops.size())); c = new int[]{s.x(), s.y(), s.z()}; }
+        dropFloor = c[1];
+        falling = w.spawn(at(c[0], dropFloor + 41, c[2]), BlockDisplay.class, d -> { d.setBlock(CHEST.createBlockData()); d.setGlowing(true); d.setTeleportDuration(1); });
         say("<light_purple><bold>The lootdrop is falling!");
         players.forEach(p -> sound(p, Sound.ENTITY_ENDER_DRAGON_FLAP, .8f));
     }
     @Override void onTick() {
         if (falling == null) return;
         Location l = falling.getLocation().subtract(0, .4, 0);
-        int ground = Math.max(TOP, w.getHighestBlockYAt(l)) + 1; // players may have built or dug there
+        int ground = Math.max(dropFloor, w.getHighestBlockYAt(l)) + 1; // players may have built or dug there
         if (l.getY() > ground) {
             falling.teleport(l);
             w.spawnParticle(Particle.CLOUD, l.clone().add(.5, 1.5, .5), 3, .2, .2, .2, 0);
@@ -248,14 +277,9 @@ final class SkyWars extends Game {
     // ---- chests ----
     /** Pure luck: every start island gets good or bad fortune, and every chest rolls on its own. */
     private void fillChests() {
-        List<int[]> start = tier(1);
-        for (int i = 0; i < start.size(); i += ISLAND_CHESTS) {
-            int luck = U.RND.nextInt(4);
-            for (int[] c : start.subList(i, i + ISLAND_CHESTS)) refill(c, loot(1, luck));
-        }
-        for (int t = 2; t <= 3; t++) for (int[] c : tier(t)) refill(c, loot(t, U.RND.nextInt(4)));
+        Map<Integer, Integer> luck = new HashMap<>();
+        for (int[] c : chests) refill(c, loot(c[3], c[3] == 1 ? luck.computeIfAbsent(c[4], i -> U.RND.nextInt(4)) : U.RND.nextInt(4)));
     }
-    private List<int[]> tier(int t) { return chests.stream().filter(c -> c[3] == t).toList(); }
     private void refill(int[] c, List<ItemStack> loot) {
         if (!(at(c[0], c[1], c[2]).getBlock().getState() instanceof Container box)) return;
         Inventory inv = box instanceof Chest ch ? ch.getBlockInventory() : box.getInventory();
@@ -350,6 +374,7 @@ final class SkyWars extends Game {
         if (drop > 0) l.add("<white>Lootdrop: <yellow>" + clock(drop));
         int s = type.opt("shrinkSeconds") - time;
         l.add(s > 0 ? "<white>Deathmatch: <yellow>" + clock(s) : "<red>Deathmatch");
+        if (map != null) l.add("<white>Map: <aqua>" + map.name);
         l.add("<white>Kit: <aqua>" + chosen.getOrDefault(p, KITS.get(0)).name);
         return l;
     }
