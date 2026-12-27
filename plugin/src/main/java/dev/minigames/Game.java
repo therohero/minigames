@@ -6,7 +6,9 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.entity.*;
 import org.bukkit.event.entity.*;
+import org.bukkit.event.inventory.InventoryInteractEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
@@ -56,6 +58,10 @@ abstract class Game {
     interface BlockBreak { void noDrops(); }
     void interact(PlayerInteractEvent e) {}
     void interactEntity(PlayerInteractEntityEvent e) {}
+    void openInventory(Player p, Inventory top) {}
+    void closeInventory(Player p, Inventory top) {}
+    /** A click or drag while a container is open; slots are raw slots. */
+    void clickInventory(Player p, InventoryInteractEvent e, Set<Integer> slots) {}
     void move(Player p, PlayerMoveEvent e) {}
     void projectileHit(Player shooter, ProjectileHitEvent e) {}
     boolean damage(Player victim, Player attacker, EntityDamageEvent e) { return pvp || attacker == null; }

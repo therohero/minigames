@@ -23,7 +23,7 @@ final class Manager {
         reg(new GameType("bedwars", "BedWars", Material.RED_BED, "Protect your bed, destroy theirs", 2, 8, BedWars::new,
                 "teams", 8, "teamSize", 1, "respawnSeconds", 5, "ironTicks", 20, "goldTicks", 120, "diamondSeconds", 30, "emeraldSeconds", 60));
         reg(new GameType("skywars", "SkyWars", Material.GRASS_BLOCK, "Loot islands, last one standing wins", 2, 10, SkyWars::new,
-                "refillSeconds", 180, "shrinkSeconds", 420));
+                "refillSeconds", 180, "lootdropSeconds", 240, "shrinkSeconds", 420));
         reg(new GameType("pillars", "Pillars of Fortune", Material.BEDROCK, "A random item every few seconds", 2, 10, Pillars::new,
                 "itemSeconds", 5, "shrinkSeconds", 240));
         reg(new GameType("bridge", "The Bridge", Material.BLUE_TERRACOTTA, "Jump into the enemy goal", 2, 2, Bridge::new, "goals", 5));

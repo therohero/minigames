@@ -144,6 +144,8 @@ final class Events implements Listener {
         if (g == null || g.outside(e.getToBlock().getLocation().add(.5, 0, .5), 0)) e.setCancelled(true);
         else if (g instanceof BedWars && !e.getToBlock().getType().isAir() && !e.getToBlock().isLiquid()) e.setCancelled(true);
     }
+    /** Coral is a building block in SkyWars, so it must not die out of water. */
+    @EventHandler public void fade(BlockFadeEvent e) { if (e.getBlock().getType() == Material.BRAIN_CORAL_BLOCK && main.games.at(e.getBlock().getLocation()) instanceof SkyWars) e.setCancelled(true); }
     @EventHandler public void unload(ChunkUnloadEvent e) { if (e.getWorld() == main.arenaWorld || e.getWorld() == main.swapWorld) e.setSaveChunk(false); }
 
     // ---- items ----
@@ -200,7 +202,11 @@ final class Events implements Listener {
         else if (g.state.ordinal() < State.RUNNING.ordinal() && !(g instanceof Duel)) e.setCancelled(true);
         else if (g instanceof BedWars && e.getSlotType() == InventoryType.SlotType.ARMOR) e.setCancelled(true);
         else if (g instanceof TntTag) e.setCancelled(true);
+        else if (playing(g, p)) g.clickInventory(p, e, java.util.Set.of(e.getRawSlot()));
     }
+    @EventHandler(ignoreCancelled = true) public void drag(InventoryDragEvent e) { if (e.getWhoClicked() instanceof Player p && of(p) instanceof Game g && playing(g, p)) g.clickInventory(p, e, e.getRawSlots()); }
+    @EventHandler(ignoreCancelled = true) public void openInventory(InventoryOpenEvent e) { if (e.getPlayer() instanceof Player p && of(p) instanceof Game g && playing(g, p)) g.openInventory(p, e.getInventory()); }
+    @EventHandler public void closeInventory(InventoryCloseEvent e) { if (e.getPlayer() instanceof Player p && of(p) instanceof Game g) g.closeInventory(p, e.getInventory()); }
     @EventHandler public void craft(CraftItemEvent e) { if (e.getWhoClicked() instanceof Player p && !(of(p) instanceof SkyWars || of(p) instanceof Pillars || of(p) instanceof DeathSwap || of(p) instanceof Manhunt || of(p) instanceof Duel || admin(p))) e.setCancelled(true); }
     @EventHandler public void swap(PlayerSwapHandItemsEvent e) { if (of(e.getPlayer()) == null && !main.lobby.editing.containsKey(e.getPlayer()) && !admin(e.getPlayer())) e.setCancelled(true); }
     @EventHandler public void bedEnter(PlayerBedEnterEvent e) { if (!(of(e.getPlayer()) instanceof Manhunt h && playing(h, e.getPlayer()))) e.setCancelled(true); }
