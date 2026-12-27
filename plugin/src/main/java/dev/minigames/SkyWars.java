@@ -305,7 +305,7 @@ final class SkyWars extends Game {
     @SafeVarargs private static <T> T pick(T... m) { return m[U.RND.nextInt(m.length)]; }
     private static boolean chance(int percent) { return U.RND.nextInt(100) < percent; }
     private static int amount(int from, int to) { return from + U.RND.nextInt(to - from + 1); }
-    private static ItemStack blocks() { int r = U.RND.nextInt(48); return of(r < 20 ? BRAIN_CORAL_BLOCK : r < 35 ? OAK_PLANKS : r < 44 ? POLISHED_DEEPSLATE : RESIN_BLOCK, amount(3, 63)); }
+    private static ItemStack blocks() { int r = U.RND.nextInt(65); return of(r < 20 ? BRAIN_CORAL_BLOCK : r < 37 ? STONE : r < 52 ? OAK_PLANKS : r < 61 ? POLISHED_DEEPSLATE : RESIN_BLOCK, amount(3, 63)); }
 
     /** A weapon, tool or armour piece that is enchanted with the given chance. */
     private static ItemStack gear(Material m, int percent, int maxLevel) {
@@ -363,7 +363,7 @@ final class SkyWars extends Game {
     private record Drop(int weight, IntFunction<ItemStack> item) {}
     private static final List<Drop> LOOT = List.of(
             new Drop(59, t -> original(metal(t, pick(ARMOR)))),
-            new Drop(48, t -> blocks()),
+            new Drop(65, t -> blocks()),
             new Drop(29, t -> original(metal(t, "_SWORD"))),
             new Drop(13, t -> original(chance(30 + 10 * t) ? DIAMOND_AXE : IRON_AXE)),
             new Drop(13, t -> original(pick(IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE))),
