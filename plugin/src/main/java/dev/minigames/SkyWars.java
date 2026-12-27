@@ -1,5 +1,6 @@
 package dev.minigames;
 
+import io.papermc.paper.potion.SuspiciousEffectEntry;
 import org.bukkit.*;
 import org.bukkit.block.*;
 import org.bukkit.enchantments.Enchantment;
@@ -11,10 +12,15 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.SmithingInventory;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.SuspiciousStewMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 
 import java.util.*;
+import java.util.Comparator;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 import static dev.minigames.U.*;
@@ -61,7 +67,7 @@ final class SkyWars extends Game {
         frozenStart = true; dropsOnDeath = true; hunger = true; // 1.21 combat: attack cooldown, sweeping and shields
         ringR = Math.max(38, max * 24 / (2 * Math.PI));
         radius = map == null ? (int) ringR + 18 : map.radius;
-        killY = 40; maxY = 110;
+        killY = 40; maxY = map == null ? 110 : Math.max(110, map.height + 15);
     }
 
     @Override void build(Build b) {
@@ -112,8 +118,8 @@ final class SkyWars extends Game {
         for (int i = 0; i < starts + 2; i++) {
             List<SkyMap.Spot> rock = new ArrayList<>(map.rock.get(i));
             Collections.shuffle(rock, U.RND);
-            int diamonds = i < starts ? 2 : 10, all = i < starts ? 8 : 40;
-            for (int k = 0; k < Math.min(all, rock.size()); k++) b.set(rock.get(k).x(), rock.get(k).y(), rock.get(k).z(), k < diamonds ? DIAMOND_ORE : IRON_ORE);
+            int diamonds = map.diamonds ? 0 : i < starts ? 2 : 10, iron = map.iron ? 0 : i < starts ? 6 : 30;
+            for (int k = 0; k < Math.min(diamonds + iron, rock.size()); k++) b.set(rock.get(k).x(), rock.get(k).y(), rock.get(k).z(), k < diamonds ? DIAMOND_ORE : IRON_ORE);
         }
     }
     /** A glass cage; y is where the player stands. */
@@ -174,13 +180,14 @@ final class SkyWars extends Game {
     }
 
     @Override void onSecond() {
+        track();
         int refill = Math.max(30, type.opt("refillSeconds"));
         if (time % refill == 0) { fillChests(); say("<gold><bold>All chests have been refilled!"); players.forEach(p -> sound(p, Sound.BLOCK_CHEST_OPEN, 1)); }
         int drop = type.opt("lootdropSeconds"); // 0 turns it off
         if (drop > 0 && time == drop - 30) say("<light_purple><bold>A lootdrop lands in the middle in 30 seconds!");
         if (drop > 0 && time == drop) startDrop();
         if (time == type.opt("shrinkSeconds")) say("<red><bold>Deathmatch! The border is closing.");
-        if (time > type.opt("shrinkSeconds")) shrink(12, .5);
+        if (time > type.opt("shrinkSeconds")) shrink(12, (radius - 12) / 90.); // closed after a minute and a half on any map
     }
 
     // ---- lootdrop ----
@@ -294,12 +301,11 @@ final class SkyWars extends Game {
         }
     }
 
-    // GommeHD does not publish its drop table: the tiers and item types follow the original, the chances and amounts are ours.
     private static final String[] ARMOR = {"_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS"};
     @SafeVarargs private static <T> T pick(T... m) { return m[U.RND.nextInt(m.length)]; }
     private static boolean chance(int percent) { return U.RND.nextInt(100) < percent; }
     private static int amount(int from, int to) { return from + U.RND.nextInt(to - from + 1); }
-    private static ItemStack blocks() { return of(pick(RESIN_BLOCK, OAK_PLANKS, BRAIN_CORAL_BLOCK), amount(24, 48)); }
+    private static ItemStack blocks() { int r = U.RND.nextInt(48); return of(r < 20 ? BRAIN_CORAL_BLOCK : r < 35 ? OAK_PLANKS : r < 44 ? POLISHED_DEEPSLATE : RESIN_BLOCK, amount(3, 63)); }
 
     /** A weapon, tool or armour piece that is enchanted with the given chance. */
     private static ItemStack gear(Material m, int percent, int maxLevel) {
@@ -320,46 +326,82 @@ final class SkyWars extends Game {
         if (side != main && chance(30)) ench(i, side, 1);
         return i;
     }
+    /** Gear with the enchantments it has on GommeHD; what is plain there gets a random one now and then. */
+    private static ItemStack original(Material m) {
+        ItemStack i = of(m);
+        return switch (m) {
+            case IRON_SWORD -> ench(i, SHARPNESS, 4);
+            case DIAMOND_SWORD -> chance(85) ? ench(i, SHARPNESS, 2, VANISHING_CURSE, 1) : ench(i, SHARPNESS, 2);
+            case NETHERITE_SWORD -> ench(i, SHARPNESS, 1, VANISHING_CURSE, 1);
+            case IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE -> ench(i, EFFICIENCY, 2);
+            case IRON_HELMET, IRON_BOOTS -> ench(i, PROTECTION, 1, UNBREAKING, 1);
+            case IRON_CHESTPLATE, IRON_LEGGINGS -> ench(i, PROTECTION, 2, UNBREAKING, 1);
+            case DIAMOND_HELMET, DIAMOND_LEGGINGS, DIAMOND_BOOTS -> ench(i, PROTECTION, 1, UNBREAKING, 2);
+            case DIAMOND_CHESTPLATE -> ench(i, PROTECTION, 1, VANISHING_CURSE, 1);
+            case NETHERITE_HELMET, NETHERITE_CHESTPLATE, NETHERITE_LEGGINGS, NETHERITE_BOOTS -> ench(i, PROTECTION, 2, VANISHING_CURSE, 1);
+            default -> gear(m, 15, 2);
+        };
+    }
+    private static Material metal(int tier, String piece) {
+        int r = U.RND.nextInt(100), netherite = new int[]{1, 3, 8}[tier - 1], iron = new int[]{50, 30, 12}[tier - 1];
+        return Material.valueOf((r < netherite ? "NETHERITE" : r < netherite + iron ? "IRON" : "DIAMOND") + piece);
+    }
+    private static ItemStack stew() {
+        ItemStack i = of(SUSPICIOUS_STEW);
+        PotionEffectType t = pick(PotionEffectType.REGENERATION, PotionEffectType.ABSORPTION, PotionEffectType.SPEED, PotionEffectType.JUMP_BOOST, PotionEffectType.FIRE_RESISTANCE, PotionEffectType.POISON);
+        i.editMeta(SuspiciousStewMeta.class, m -> m.addCustomEffect(SuspiciousEffectEntry.create(t, 160), true));
+        return i;
+    }
     /** One chest. Luck from 0 to 3 decides how full it is; nothing is guaranteed. */
     static List<ItemStack> loot(int tier, int luck) {
         List<ItemStack> l = new ArrayList<>();
-        for (int i = amount(1, 3) + tier + luck; i > 0; i--) roll(l, tier);
+        for (int i = amount(2, 6) + 2 * tier + luck; i > 0; i--) l.add(roll(tier));
+        if (chance(65)) l.add(special(item(COMPASS, 1, "<gold>Tracker", "Points to the nearest enemy"), "tracker"));
         return l;
     }
-    private static void roll(List<ItemStack> l, int tier) {
-        while (tier < 3 && chance(6)) tier++; // a lucky find from a better chest
-        int r = U.RND.nextInt(100);
-        if (r < 22) {
-            String mat = switch (tier) { case 1 -> pick("LEATHER", "GOLDEN", "CHAINMAIL", "IRON", "IRON"); case 2 -> pick("IRON", "IRON", "DIAMOND"); default -> chance(18) ? "NETHERITE" : "DIAMOND"; };
-            l.add(gear(Material.valueOf(mat + pick(ARMOR)), 15 + 15 * tier, tier));
-        } else if (r < 32) {
-            Material m = switch (tier) { case 1 -> pick(GOLDEN_SWORD, IRON_SWORD, IRON_SWORD, IRON_AXE); case 2 -> pick(IRON_SWORD, IRON_AXE, DIAMOND_SWORD, DIAMOND_AXE); default -> chance(18) ? pick(NETHERITE_SWORD, NETHERITE_AXE) : pick(DIAMOND_SWORD, DIAMOND_AXE); };
-            l.add(gear(m, 20 + 15 * tier, tier));
-        } else if (r < 48) l.add(blocks());
-        else if (r < 54) l.add(of(pick(COOKED_BEEF, COOKED_CHICKEN, BREAD, GOLDEN_CARROT), amount(3, 8)));
-        else if (r < 60) l.add(of(IRON_INGOT, amount(2, 5 * tier)));
-        else if (r < 64) l.add(of(DIAMOND, amount(1, 2 * tier)));
-        else if (r < 66) l.add(tier > 1 ? of(NETHERITE_INGOT, amount(1, tier - 1)) : of(DIAMOND));
-        else if (r < 69) l.add(gear(tier == 1 ? IRON_PICKAXE : DIAMOND_PICKAXE, 40, tier));
-        else if (r < 77) l.add(of(pick(WATER_BUCKET, WATER_BUCKET, LAVA_BUCKET, LAVA_BUCKET, PUFFERFISH_BUCKET)));
-        else if (r < 81) l.add(gear(FLINT_AND_STEEL, 20, tier));
-        else extra(l, tier);
+    /** The weights are how often each item was found in 27 opened GommeHD chests; the tiers and the pufferfish are ours. */
+    private record Drop(int weight, IntFunction<ItemStack> item) {}
+    private static final List<Drop> LOOT = List.of(
+            new Drop(59, t -> original(metal(t, pick(ARMOR)))),
+            new Drop(48, t -> blocks()),
+            new Drop(29, t -> original(metal(t, "_SWORD"))),
+            new Drop(13, t -> original(chance(30 + 10 * t) ? DIAMOND_AXE : IRON_AXE)),
+            new Drop(13, t -> original(pick(IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE))),
+            new Drop(12, t -> of(chance(58) ? WATER_BUCKET : LAVA_BUCKET)),
+            new Drop(4, t -> of(PUFFERFISH_BUCKET)),
+            new Drop(11, t -> of(SCAFFOLDING, amount(3, 31))),
+            new Drop(11, t -> original(FLINT_AND_STEEL)),
+            new Drop(10, t -> of(TNT, amount(1, 3))),
+            new Drop(10, t -> of(IRON_INGOT, amount(1, 8))),
+            new Drop(8, t -> of(DIAMOND, amount(1, 3 * t))),
+            new Drop(2, t -> of(NETHERITE_INGOT)),
+            new Drop(9, t -> original(SHIELD)),
+            new Drop(8, t -> stew()),
+            new Drop(7, t -> { ItemStack i = original(CROSSBOW); i.editMeta(Damageable.class, m -> m.setDamage(262)); return i; }),
+            new Drop(4, t -> of(ARROW, amount(4, 16))),
+            new Drop(7, t -> of(COOKED_BEEF, amount(4, 31))),
+            new Drop(2, t -> of(GOLDEN_CARROT, amount(3, 8))),
+            new Drop(5, t -> of(EXPERIENCE_BOTTLE, amount(2, 7))),
+            new Drop(3, t -> of(SPONGE, amount(2, 4))),
+            new Drop(3, t -> pot(SPLASH_POTION, chance(67) ? PotionType.STRONG_HEALING : PotionType.FIRE_RESISTANCE, 1)),
+            new Drop(2, t -> of(GOLDEN_APPLE)),
+            new Drop(1, t -> of(COBWEB)),
+            new Drop(1, t -> of(WIND_CHARGE, 3)),
+            new Drop(1, t -> of(ENDER_PEARL)));
+    private static final int WEIGHTS = LOOT.stream().mapToInt(Drop::weight).sum();
+    private static ItemStack roll(int tier) {
+        int r = U.RND.nextInt(WEIGHTS);
+        for (Drop d : LOOT) if ((r -= d.weight) < 0) return d.item.apply(tier);
+        throw new IllegalStateException();
     }
-    /** One random useful item; higher tiers get more and better ones. */
-    private static void extra(List<ItemStack> l, int tier) {
-        switch (U.RND.nextInt(12)) {
-            case 0 -> { l.add(gear(pick(BOW, BOW, CROSSBOW), 20 + 20 * tier, tier)); l.add(of(ARROW, amount(4 * tier, 8 * tier))); }
-            case 1 -> l.add(tier == 3 ? of(ENDER_PEARL, amount(1, 2)) : of(pick(SNOWBALL, EGG), amount(8, 16)));
-            case 2 -> l.add(of(PUFFERFISH_BUCKET));
-            case 3 -> l.add(gear(SHIELD, 30, tier));
-            case 4 -> { l.add(of(TNT, amount(2, 2 + 2 * tier))); l.add(gear(FLINT_AND_STEEL, 20, tier)); }
-            case 5 -> l.add(of(WIND_CHARGE, amount(2 * tier, 3 * tier)));
-            case 6 -> { l.add(of(EXPERIENCE_BOTTLE, amount(8 * tier, 12 * tier))); l.add(of(LAPIS_LAZULI, amount(3 * tier, 5 * tier))); }
-            case 7 -> l.add(pot(SPLASH_POTION, tier == 1 ? PotionType.SWIFTNESS : PotionType.STRONG_SWIFTNESS, 1));
-            case 8 -> l.add(pot(SPLASH_POTION, tier == 1 ? PotionType.HEALING : PotionType.STRONG_HEALING, 1));
-            case 9 -> l.add(of(COBWEB, amount(tier, 2 * tier)));
-            case 10 -> l.add(tier == 1 ? of(IRON_INGOT, amount(3, 6)) : of(ENDER_PEARL));
-            default -> { if (tier > 1 || chance(40)) l.add(of(GOLDEN_APPLE, amount(1, tier))); else l.add(blocks()); }
+
+    /** Points every compass to the nearest enemy; whoever holds a tracker also sees the distance. */
+    private void track() {
+        for (Player p : alive) {
+            Player to = alive.stream().filter(o -> o != p && o.getWorld() == p.getWorld()).min(Comparator.comparingDouble(o -> o.getLocation().distanceSquared(p.getLocation()))).orElse(null);
+            if (to == null) continue;
+            p.setCompassTarget(to.getLocation());
+            if ("tracker".equals(special(p.getInventory().getItemInMainHand()))) p.sendActionBar(U.t("<gold>" + to.getName() + " <gray>is <white>" + (int) to.getLocation().distance(p.getLocation()) + "</white> blocks away"));
         }
     }
 

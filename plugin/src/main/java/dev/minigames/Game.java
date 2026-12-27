@@ -4,6 +4,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.inventory.InventoryInteractEvent;
@@ -278,7 +279,7 @@ abstract class Game {
         creditKill(p, killer);
         say(killer == null ? name(p) + " <gray>died." : name(p) + " <gray>was killed by " + name(killer) + "<gray>.");
         if (dropsOnDeath && p.getLocation().getY() > killY)
-            for (ItemStack i : p.getInventory().getContents()) if (i != null && !i.isEmpty()) p.getWorld().dropItemNaturally(p.getLocation(), i);
+            for (ItemStack i : p.getInventory().getContents()) if (i != null && !i.isEmpty() && !i.containsEnchantment(Enchantment.VANISHING_CURSE)) p.getWorld().dropItemNaturally(p.getLocation(), i);
         eliminate(p);
     }
 

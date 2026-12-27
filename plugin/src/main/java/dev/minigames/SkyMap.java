@@ -13,7 +13,7 @@ import java.util.*;
  * A structure void marks where a player starts; the chests, barrels and ores follow from the distance to those and to the middle.
  */
 final class SkyMap {
-    private static final int BOTTOM = 44, START = 10, MIDDLE = 14;
+    private static final int BOTTOM = 44, START = 13, MIDDLE = 14;
     record Part(int x, int y, int z, BlockData data) {}
     /** island: the start island (seat), or -1. */
     record Box(int x, int y, int z, int tier, int island) {}
@@ -27,9 +27,12 @@ final class SkyMap {
     final List<List<Spot>> rock = new ArrayList<>();
     /** Open ground in the middle where the lootdrop can land. */
     final List<Spot> drops = new ArrayList<>();
-    final int radius;
+    final int radius, height;
+    /** Whether the builder already placed ores of this kind. */
+    final boolean diamonds, iron;
 
     private static List<SkyMap> all;
+    private static SkyMap last;
     /** A random map with a start for at least this many players, or null if there is none. */
     static SkyMap random(int players) {
         if (all == null) {
@@ -45,7 +48,10 @@ final class SkyMap {
             }
         }
         List<SkyMap> fit = all.stream().filter(m -> m.seats.size() >= players).toList();
-        return fit.isEmpty() ? null : fit.get(U.RND.nextInt(fit.size()));
+        if (fit.isEmpty()) return null;
+        SkyMap m;
+        do m = fit.get(U.RND.nextInt(fit.size())); while (m == last && fit.size() > 1); // not the same map twice in a row
+        return last = m;
     }
 
     private SkyMap(File f) throws java.io.IOException {
@@ -55,6 +61,7 @@ final class SkyMap {
         BlockVector size = s.getSize();
         int cx = size.getBlockX() / 2, cz = size.getBlockZ() / 2;
         radius = Math.max(cx, cz) + 8;
+        height = BOTTOM + size.getBlockY();
         for (var b : s.getPalettes().getFirst().getBlocks()) {
             int x = b.getX() - cx, y = b.getY() + BOTTOM, z = b.getZ() - cz;
             BlockData d = b.getBlockData();
@@ -65,6 +72,9 @@ final class SkyMap {
         }
         seats.sort(Comparator.comparingDouble(p -> Math.atan2(p.z, p.x))); // neighbours next to each other
         for (int i = 0; i < seats.size() + 2; i++) rock.add(new ArrayList<>());
+
+        diamonds = parts.stream().anyMatch(p -> p.data.getMaterial() == Material.DIAMOND_ORE);
+        iron = parts.stream().anyMatch(p -> p.data.getMaterial() == Material.IRON_ORE);
 
         Set<Spot> solid = new HashSet<>();
         Map<Long, Integer> top = new HashMap<>();
@@ -92,7 +102,13 @@ final class SkyMap {
     }
     /** Index into rock: the start island this belongs to, or between, or middle. */
     private int area(int x, int z) {
-        for (int i = 0; i < seats.size(); i++) if (Math.hypot(x - seats.get(i).x, z - seats.get(i).z) <= START) return i;
+        int near = 0;
+        double best = START + 1;
+        for (int i = 0; i < seats.size(); i++) {
+            double d = Math.hypot(x - seats.get(i).x, z - seats.get(i).z);
+            if (d < best) { best = d; near = i; }
+        }
+        if (best <= START) return near;
         return Math.max(Math.abs(x), Math.abs(z)) <= MIDDLE ? seats.size() + 1 : seats.size();
     }
 }
