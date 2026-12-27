@@ -25,15 +25,27 @@ import static org.bukkit.enchantments.Enchantment.*;
 final class SkyWars extends Game {
     private static final int TOP = 70, ISLAND_CHESTS = 3, MIDDLE = 15;
     record SkyKit(String name, Material icon, int price, String desc, Supplier<ItemStack[]> items) {}
+    /** The original GommeHD kits as listed on its forum, at a hundredth of the original price. Slime's potion and boot levels and Knight's horse gear are ours. */
     static final List<SkyKit> KITS = List.of(
-            new SkyKit("Builder", BRICKS, 0, "64 bricks and a pickaxe", () -> new ItemStack[]{of(BRICKS, 64), of(IRON_PICKAXE)}),
-            new SkyKit("Knight", STONE_SWORD, 0, "Stone sword and chain chestplate", () -> new ItemStack[]{of(STONE_SWORD), of(CHAINMAIL_CHESTPLATE)}),
-            new SkyKit("Archer", BOW, 150, "Bow and 12 arrows", () -> new ItemStack[]{of(BOW), of(ARROW, 12)}),
-            new SkyKit("Pyro", LAVA_BUCKET, 200, "Lava, flint and steel, 4 TNT", () -> new ItemStack[]{of(LAVA_BUCKET), of(FLINT_AND_STEEL), of(TNT, 4)}),
-            new SkyKit("Fisher", FISHING_ROD, 200, "Fishing rod and 8 snowballs", () -> new ItemStack[]{of(FISHING_ROD), of(SNOWBALL, 8)}),
-            new SkyKit("Healer", SPLASH_POTION, 300, "3 healing potions", () -> new ItemStack[]{pot(SPLASH_POTION, PotionType.STRONG_HEALING, 1), pot(SPLASH_POTION, PotionType.STRONG_HEALING, 1), pot(SPLASH_POTION, PotionType.STRONG_HEALING, 1)}),
-            new SkyKit("Spider", COBWEB, 300, "8 cobwebs and a stone axe", () -> new ItemStack[]{of(COBWEB, 8), of(STONE_AXE)}),
-            new SkyKit("Enderman", ENDER_PEARL, 500, "1 ender pearl", () -> new ItemStack[]{of(ENDER_PEARL)}));
+            new SkyKit("Starter", IRON_PICKAXE, 0, "Iron sword, pickaxe and axe", () -> new ItemStack[]{of(IRON_SWORD), of(IRON_PICKAXE), of(IRON_AXE)}),
+            new SkyKit("Maurer", BRICKS, 180, "192 bricks and a gold helmet", () -> new ItemStack[]{of(BRICKS, 64), of(BRICKS, 64), of(BRICKS, 64), ench(of(GOLDEN_HELMET), PROTECTION, 2, UNBREAKING, 10)}),
+            new SkyKit("Grillmeister", COOKED_BEEF, 180, "Meat, 12 furnaces and a lighter", () -> new ItemStack[]{of(COOKED_BEEF, 32), of(COOKED_CHICKEN, 32), of(FURNACE, 12), ench(of(FLINT_AND_STEEL), UNBREAKING, 10)}),
+            new SkyKit("Crafter", CRAFTING_TABLE, 180, "Crafting tables, anvils, sticks and a few materials", () -> new ItemStack[]{of(CRAFTING_TABLE, 32), of(ANVIL, 32), of(STICK, 64), of(IRON_INGOT), of(DIAMOND), of(COAL)}),
+            new SkyKit("Wolfsjunge", BONE, 180, "6 wolves, 32 bones and a leather helmet", () -> new ItemStack[]{of(BONE, 32), of(WOLF_SPAWN_EGG, 6), ench(of(LEATHER_HELMET), PROTECTION, 3)}),
+            new SkyKit("Zauberer", ENCHANTING_TABLE, 350, "Enchanting table and 32 XP bottles", () -> new ItemStack[]{of(EXPERIENCE_BOTTLE, 32), of(ENCHANTING_TABLE)}),
+            new SkyKit("Pirat", DISPENSER, 350, "Gold sword, 3 dispensers and 32 fire charges", () -> new ItemStack[]{ench(of(GOLDEN_SWORD), SHARPNESS, 3), of(DISPENSER, 3), of(FIRE_CHARGE, 32), of(LEVER, 3), of(LEATHER_HELMET)}),
+            new SkyKit("Bauer", HAY_BLOCK, 350, "Hay, a sharp hoe, torches and bread", () -> new ItemStack[]{of(HAY_BLOCK, 64), ench(of(IRON_HOE), SHARPNESS, 2, UNBREAKING, 10), of(TORCH, 32), of(BREAD, 16)}),
+            new SkyKit("Slime", SLIME_BLOCK, 500, "32 slime blocks, jump potions and leather armor", () -> new ItemStack[]{of(SLIME_BLOCK, 32), pot(POTION, PotionType.LEAPING, 1), pot(POTION, PotionType.LEAPING, 1), of(LEATHER_HELMET), of(LEATHER_CHESTPLATE), of(LEATHER_LEGGINGS), ench(of(LEATHER_BOOTS), FEATHER_FALLING, 4)}),
+            new SkyKit("Creeper", CREEPER_SPAWN_EGG, 700, "6 creepers, 16 TNT and a blast proof chestplate", () -> new ItemStack[]{of(CREEPER_SPAWN_EGG, 6), of(TNT, 16), of(REDSTONE_TORCH, 8), ench(of(LEATHER_CHESTPLATE), BLAST_PROTECTION, 10)}),
+            new SkyKit("Miner", DIAMOND_PICKAXE, 700, "Efficiency X pickaxe and an iron helmet", () -> new ItemStack[]{ench(of(DIAMOND_PICKAXE), EFFICIENCY, 10, UNBREAKING, 10), ench(of(IRON_HELMET), PROTECTION, 2, UNBREAKING, 10)}),
+            new SkyKit("Ritter", IRON_HORSE_ARMOR, 700, "Iron sword, chain armor and a horse", () -> new ItemStack[]{ench(of(IRON_SWORD), SHARPNESS, 1), ench(of(CHAINMAIL_HELMET), UNBREAKING, 10), ench(of(CHAINMAIL_CHESTPLATE), UNBREAKING, 10), ench(of(CHAINMAIL_LEGGINGS), UNBREAKING, 10), ench(of(CHAINMAIL_BOOTS), UNBREAKING, 10), of(HORSE_SPAWN_EGG), of(SADDLE), of(IRON_HORSE_ARMOR)}),
+            new SkyKit("Tank", IRON_CHESTPLATE, 800, "Full iron armor and fire resistance", () -> new ItemStack[]{ench(of(IRON_HELMET), UNBREAKING, 10), ench(of(IRON_CHESTPLATE), UNBREAKING, 10), ench(of(IRON_LEGGINGS), UNBREAKING, 10), ench(of(IRON_BOOTS), UNBREAKING, 10), pot(POTION, PotionType.FIRE_RESISTANCE, 1)}),
+            new SkyKit("Attent\u00e4ter", DIAMOND_SWORD, 800, "Diamond sword and feather falling boots", () -> new ItemStack[]{ench(of(DIAMOND_SWORD), SHARPNESS, 1, UNBREAKING, 10), ench(of(DIAMOND_BOOTS), FEATHER_FALLING, 3, UNBREAKING, 10)}),
+            new SkyKit("Enderman", ENDER_PEARL, 800, "Ender pearl and a leather chestplate", () -> new ItemStack[]{of(ENDER_PEARL), ench(of(LEATHER_CHESTPLATE), PROTECTION, 2)}),
+            new SkyKit("Hexe", SPLASH_POTION, 800, "Poison to throw and 3 regeneration potions", () -> new ItemStack[]{pot(SPLASH_POTION, PotionType.POISON, 1), pot(POTION, PotionType.REGENERATION, 1), pot(POTION, PotionType.REGENERATION, 1), pot(POTION, PotionType.REGENERATION, 1)}),
+            new SkyKit("Angler", FISHING_ROD, 800, "Strong fishing rod and 20 cooked fish", () -> new ItemStack[]{ench(of(FISHING_ROD), UNBREAKING, 10, LUCK_OF_THE_SEA, 1), of(COOKED_COD, 20)}),
+            new SkyKit("Schneemann", SNOW_BLOCK, 800, "Everything for a snowman", () -> new ItemStack[]{of(SNOW_BLOCK, 3), of(CARROT), of(COAL, 5), ench(of(IRON_SHOVEL), UNBREAKING, 10)}),
+            new SkyKit("Pyro", LAVA_BUCKET, 1000, "Burning gold sword, lighter and 2 lava buckets", () -> new ItemStack[]{ench(of(GOLDEN_SWORD), SHARPNESS, 2, FIRE_ASPECT, 2), ench(of(FLINT_AND_STEEL), UNBREAKING, 10), of(LAVA_BUCKET), of(LAVA_BUCKET), pot(POTION, PotionType.FIRE_RESISTANCE, 1)}));
 
     private final List<int[]> chests = new ArrayList<>(); // chests and barrels: x, y, z, tier: 1 start island, 2 between, 3 middle
     private final Map<Player, SkyKit> chosen = new HashMap<>();
@@ -105,7 +117,7 @@ final class SkyWars extends Game {
     }
     private void kitMenu(Player p) {
         Stats st = Main.get().stats;
-        Menu m = new Menu("SkyWars kits - " + st.get(p.getUniqueId(), "coins") + " coins", 1);
+        Menu m = new Menu("SkyWars kits - " + st.get(p.getUniqueId(), "coins") + " coins", 3);
         for (int i = 0; i < KITS.size(); i++) {
             SkyKit k = KITS.get(i);
             boolean own = k.price == 0 || st.has(p, "sw." + k.name);
@@ -166,7 +178,7 @@ final class SkyWars extends Game {
         falling = null;
         l.setY(ground);
         l.getBlock().setType(CHEST);
-        if (l.getBlock().getState() instanceof Chest ch) fill(List.of(ch.getBlockInventory()), dropLoot());
+        if (l.getBlock().getState() instanceof Chest ch) fill(ch.getBlockInventory(), dropLoot());
         w.strikeLightningEffect(l);
         say("<light_purple><bold>The lootdrop has landed in the middle!");
     }
@@ -234,26 +246,27 @@ final class SkyWars extends Game {
     }
 
     // ---- chests ----
-    /** The loot of an island is decided as a whole and then spread over its chests, so every start is playable. */
+    /** Pure luck: every start island gets good or bad fortune, and every chest rolls on its own. */
     private void fillChests() {
-        List<int[]> start = tier(1), between = tier(2), middle = tier(3);
-        for (int i = 0; i < start.size(); i += ISLAND_CHESTS) spread(start.subList(i, i + ISLAND_CHESTS), islandLoot());
-        for (int i = 0; i < between.size(); i += 2) spread(between.subList(i, i + 2), betweenLoot());
-        spread(middle, middleLoot(middle.size()));
+        List<int[]> start = tier(1);
+        for (int i = 0; i < start.size(); i += ISLAND_CHESTS) {
+            int luck = U.RND.nextInt(4);
+            for (int[] c : start.subList(i, i + ISLAND_CHESTS)) refill(c, loot(1, luck));
+        }
+        for (int t = 2; t <= 3; t++) for (int[] c : tier(t)) refill(c, loot(t, U.RND.nextInt(4)));
     }
     private List<int[]> tier(int t) { return chests.stream().filter(c -> c[3] == t).toList(); }
-    private void spread(List<int[]> to, List<ItemStack> loot) {
-        List<Inventory> invs = new ArrayList<>();
-        for (int[] c : to) if (at(c[0], c[1], c[2]).getBlock().getState() instanceof Container c1) { Inventory inv = c1 instanceof Chest ch ? ch.getBlockInventory() : c1.getInventory(); inv.clear(); invs.add(inv); }
-        if (!invs.isEmpty()) fill(invs, loot);
+    private void refill(int[] c, List<ItemStack> loot) {
+        if (!(at(c[0], c[1], c[2]).getBlock().getState() instanceof Container box)) return;
+        Inventory inv = box instanceof Chest ch ? ch.getBlockInventory() : box.getInventory();
+        inv.clear();
+        fill(inv, loot);
     }
-    private static void fill(List<Inventory> invs, List<ItemStack> loot) {
-        Collections.shuffle(loot, U.RND);
-        for (int i = 0; i < loot.size(); i++) {
-            Inventory inv = invs.get(i % invs.size());
-            if (inv.firstEmpty() < 0) continue;
+    private static void fill(Inventory inv, List<ItemStack> loot) {
+        for (ItemStack i : loot) {
+            if (inv.firstEmpty() < 0) return;
             int s; do s = U.RND.nextInt(27); while (inv.getItem(s) != null);
-            inv.setItem(s, loot.get(i));
+            inv.setItem(s, i);
         }
     }
 
@@ -276,60 +289,44 @@ final class SkyWars extends Game {
         else if (m == BOW) { main = pick(POWER, PUNCH); side = pick(FLAME, UNBREAKING); }
         else if (m == CROSSBOW) { main = pick(QUICK_CHARGE, PIERCING); }
         else if (m == SHIELD || m == FLINT_AND_STEEL) main = UNBREAKING;
-        else { main = pick(PROTECTION, PROTECTION, PROJECTILE_PROTECTION, FIRE_PROTECTION, BLAST_PROTECTION); side = n.endsWith("_BOOTS") ? FEATHER_FALLING : pick(THORNS, UNBREAKING); }
+        else { // armour
+            main = pick(PROTECTION, PROTECTION, PROJECTILE_PROTECTION, FIRE_PROTECTION, BLAST_PROTECTION); side = n.endsWith("_BOOTS") ? FEATHER_FALLING : pick(THORNS, UNBREAKING);
+        }
         ench(i, main, amount(1, Math.min(maxLevel, main.getMaxLevel())));
         if (side != main && chance(30)) ench(i, side, 1);
         return i;
     }
-    private static ItemStack armor(int slot, String... mats) { return gear(Material.valueOf(pick(mats) + ARMOR[slot]), 35, 2); }
-
-    /** Tier 1, one start island: a weapon, most of an outfit, blocks, food, iron, a few diamonds and some extras. */
-    static List<ItemStack> islandLoot() {
+    /** One chest. Luck from 0 to 3 decides how full it is; nothing is guaranteed. */
+    static List<ItemStack> loot(int tier, int luck) {
         List<ItemStack> l = new ArrayList<>();
-        for (int i = 0; i < ISLAND_CHESTS; i++) l.add(blocks());
-        boolean axe = chance(35); // a sword or an axe to fight with
-        l.add(axe ? gear(chance(10) ? DIAMOND_AXE : IRON_AXE, 50, 2) : gear(chance(10) ? DIAMOND_SWORD : IRON_SWORD, 35, 1));
-        int missing = chance(50) ? U.RND.nextInt(4) : -1; // half of the islands lack one armour piece
-        for (int i = 0; i < 4; i++) if (i != missing) l.add(chance(8) ? gear(Material.valueOf("DIAMOND" + ARMOR[i]), 20, 1) : armor(i, "GOLDEN", "CHAINMAIL", "IRON", "IRON"));
-        l.add(of(pick(COOKED_BEEF, COOKED_CHICKEN, BREAD), amount(4, 8)));
-        l.add(gear(IRON_PICKAXE, 40, 2));
-        l.add(of(IRON_INGOT, amount(4, 8)));
-        l.add(of(DIAMOND, amount(1, 3)));
-        fireAndWater(l, 1);
-        for (int i = amount(4, 8); i > 0; i--) extra(l, 1);
+        for (int i = amount(1, 3) + tier + luck; i > 0; i--) roll(l, tier);
         return l;
     }
-    /** Tier 2, one island between the start islands and the middle: iron and diamond gear. */
-    static List<ItemStack> betweenLoot() {
-        List<ItemStack> l = new ArrayList<>(List.of(blocks(), of(IRON_INGOT, amount(6, 12)), of(DIAMOND, amount(2, 4))));
-        for (int i = 0; i < 3; i++) l.add(chance(4) ? gear(Material.valueOf("NETHERITE" + ARMOR[U.RND.nextInt(4)]), 20, 1) : armor(U.RND.nextInt(4), "IRON", "DIAMOND"));
-        l.add(gear(pick(IRON_SWORD, DIAMOND_SWORD, DIAMOND_AXE, DIAMOND_PICKAXE), 50, 2));
-        fireAndWater(l, 2);
-        if (chance(20)) l.add(of(NETHERITE_INGOT));
-        for (int i = 0; i < 5; i++) extra(l, 2);
-        return l;
+    private static void roll(List<ItemStack> l, int tier) {
+        while (tier < 3 && chance(6)) tier++; // a lucky find from a better chest
+        int r = U.RND.nextInt(100);
+        if (r < 22) {
+            String mat = switch (tier) { case 1 -> pick("LEATHER", "GOLDEN", "CHAINMAIL", "IRON", "IRON"); case 2 -> pick("IRON", "IRON", "DIAMOND"); default -> chance(18) ? "NETHERITE" : "DIAMOND"; };
+            l.add(gear(Material.valueOf(mat + pick(ARMOR)), 15 + 15 * tier, tier));
+        } else if (r < 32) {
+            Material m = switch (tier) { case 1 -> pick(GOLDEN_SWORD, IRON_SWORD, IRON_SWORD, IRON_AXE); case 2 -> pick(IRON_SWORD, IRON_AXE, DIAMOND_SWORD, DIAMOND_AXE); default -> chance(18) ? pick(NETHERITE_SWORD, NETHERITE_AXE) : pick(DIAMOND_SWORD, DIAMOND_AXE); };
+            l.add(gear(m, 20 + 15 * tier, tier));
+        } else if (r < 48) l.add(blocks());
+        else if (r < 54) l.add(of(pick(COOKED_BEEF, COOKED_CHICKEN, BREAD, GOLDEN_CARROT), amount(3, 8)));
+        else if (r < 60) l.add(of(IRON_INGOT, amount(2, 5 * tier)));
+        else if (r < 64) l.add(of(DIAMOND, amount(1, 2 * tier)));
+        else if (r < 66) l.add(tier > 1 ? of(NETHERITE_INGOT, amount(1, tier - 1)) : of(DIAMOND));
+        else if (r < 69) l.add(gear(tier == 1 ? IRON_PICKAXE : DIAMOND_PICKAXE, 40, tier));
+        else if (r < 77) l.add(of(pick(WATER_BUCKET, WATER_BUCKET, LAVA_BUCKET, LAVA_BUCKET, PUFFERFISH_BUCKET)));
+        else if (r < 81) l.add(gear(FLINT_AND_STEEL, 20, tier));
+        else extra(l, tier);
     }
-    /** Tier 3, the whole middle: diamond and netherite gear, healing and utility. */
-    static List<ItemStack> middleLoot(int chests) {
-        List<ItemStack> l = new ArrayList<>();
-        fireAndWater(l, 3);
-        for (int i = 0; i < chests; i++) {
-            l.add(gear(Material.valueOf((chance(20) ? "NETHERITE" : "DIAMOND") + ARMOR[i % 4]), 65, 3));
-            if (i % 2 == 0) l.add(gear(chance(20) ? pick(NETHERITE_SWORD, NETHERITE_AXE) : pick(DIAMOND_SWORD, DIAMOND_AXE), 70, 3));
-            else { l.add(blocks()); l.add(i % 4 == 1 ? of(DIAMOND, amount(3, 6)) : of(IRON_INGOT, amount(8, 16))); }
-            if (chance(25)) l.add(of(NETHERITE_INGOT, amount(1, 2)));
-            for (int k = 0; k < 4; k++) extra(l, 3);
-        }
-        return l;
-    }
-    /** Every island has these, whatever else it rolls. */
-    private static void fireAndWater(List<ItemStack> l, int tier) { l.add(of(WATER_BUCKET)); l.add(of(LAVA_BUCKET)); l.add(gear(FLINT_AND_STEEL, 20, tier)); }
     /** One random useful item; higher tiers get more and better ones. */
     private static void extra(List<ItemStack> l, int tier) {
         switch (U.RND.nextInt(12)) {
             case 0 -> { l.add(gear(pick(BOW, BOW, CROSSBOW), 20 + 20 * tier, tier)); l.add(of(ARROW, amount(4 * tier, 8 * tier))); }
             case 1 -> l.add(tier == 3 ? of(ENDER_PEARL, amount(1, 2)) : of(pick(SNOWBALL, EGG), amount(8, 16)));
-            case 2 -> l.add(of(pick(WATER_BUCKET, LAVA_BUCKET)));
+            case 2 -> l.add(of(PUFFERFISH_BUCKET));
             case 3 -> l.add(gear(SHIELD, 30, tier));
             case 4 -> { l.add(of(TNT, amount(2, 2 + 2 * tier))); l.add(gear(FLINT_AND_STEEL, 20, tier)); }
             case 5 -> l.add(of(WIND_CHARGE, amount(2 * tier, 3 * tier)));
