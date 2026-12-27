@@ -15,9 +15,9 @@ import static dev.minigames.U.*;
 import static org.bukkit.Material.*;
 import static org.bukkit.enchantments.Enchantment.*;
 
-/** Island SkyWars in the GommeHD style: glass cages, starter kits, chest refills and a strong middle. */
+/** Island SkyWars in the GommeHD style: glass cages, starter kits, 1.21 combat, chest refills and a strong middle. */
 final class SkyWars extends Game {
-    private static final int TOP = 70;
+    private static final int TOP = 70, ISLAND_CHESTS = 3;
     record SkyKit(String name, Material icon, int price, String desc, Supplier<ItemStack[]> items) {}
     static final List<SkyKit> KITS = List.of(
             new SkyKit("Builder", BRICKS, 0, "64 bricks and a pickaxe", () -> new ItemStack[]{of(BRICKS, 64), of(IRON_PICKAXE)}),
@@ -35,7 +35,7 @@ final class SkyWars extends Game {
 
     SkyWars(GameType t) {
         super(t);
-        frozenStart = true; dropsOnDeath = true; hunger = true; oldPvp = true;
+        frozenStart = true; dropsOnDeath = true; hunger = true; // 1.21 combat: attack cooldown, sweeping and shields
         ringR = Math.max(38, max * 24 / (2 * Math.PI));
         radius = (int) ringR + 18;
         killY = 40; maxY = 110;
@@ -117,44 +117,94 @@ final class SkyWars extends Game {
         if (time > type.opt("shrinkSeconds")) shrink(12, .5);
     }
 
+    /** Each island's loot is decided as a whole and then spread over its chests, so every start is playable. */
     private void fillChests() {
-        for (int[] c : chests) {
-            if (!(at(c[0], c[1], c[2]).getBlock().getState() instanceof Chest ch)) continue;
-            var inv = ch.getBlockInventory();
-            inv.clear();
-            List<ItemStack> loot = new ArrayList<>();
-            boolean mid = c[3] == 2;
-            int n = mid ? 7 : 6;
-            loot.add(of(pick(OAK_PLANKS, COBBLESTONE, STONE_BRICKS, BRICKS), 16 + U.RND.nextInt(33)));
-            for (int i = 0; i < n; i++) loot.add(roll(mid));
-            for (ItemStack i : loot) { int s; do s = U.RND.nextInt(27); while (inv.getItem(s) != null); inv.setItem(s, i); }
+        List<int[]> middle = chests.stream().filter(c -> c[3] == 2).toList(), outer = chests.stream().filter(c -> c[3] == 1).toList();
+        for (int i = 0; i < outer.size(); i += ISLAND_CHESTS) spread(outer.subList(i, i + ISLAND_CHESTS), islandLoot());
+        spread(middle, middleLoot(middle.size()));
+    }
+    private void spread(List<int[]> to, List<ItemStack> loot) {
+        List<org.bukkit.inventory.Inventory> invs = new ArrayList<>();
+        for (int[] c : to) if (at(c[0], c[1], c[2]).getBlock().getState() instanceof Chest ch) { ch.getBlockInventory().clear(); invs.add(ch.getBlockInventory()); }
+        if (invs.isEmpty()) return;
+        Collections.shuffle(loot, U.RND);
+        for (int i = 0; i < loot.size(); i++) {
+            var inv = invs.get(i % invs.size());
+            if (inv.firstEmpty() < 0) continue;
+            int s; do s = U.RND.nextInt(27); while (inv.getItem(s) != null);
+            inv.setItem(s, loot.get(i));
         }
     }
-    private static Material pick(Material... m) { return m[U.RND.nextInt(m.length)]; }
 
-    private static ItemStack roll(boolean mid) {
-        int r = U.RND.nextInt(100);
-        if (r < 38) { // armour
-            String mat = mid ? (U.RND.nextInt(3) == 0 ? "IRON" : "DIAMOND") : new String[]{"LEATHER", "CHAINMAIL", "GOLDEN", "IRON", "IRON"}[U.RND.nextInt(5)];
-            ItemStack a = of(Material.valueOf(mat + new String[]{"_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS"}[U.RND.nextInt(4)]));
-            return U.RND.nextInt(mid ? 2 : 4) == 0 ? ench(a, PROTECTION, 1 + U.RND.nextInt(mid ? 3 : 1)) : a;
+    // GommeHD does not publish its drop table. The split follows what its forum describes: weak islands, and a middle
+    // with diamond armour, diamonds, healing, golden apples and cobwebs. The exact chances and amounts are ours.
+    private static final String[] ARMOR = {"_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS"};
+    private static Material pick(Material... m) { return m[U.RND.nextInt(m.length)]; }
+    private static boolean chance(int percent) { return U.RND.nextInt(100) < percent; }
+    private static int amount(int from, int to) { return from + U.RND.nextInt(to - from + 1); }
+    private static ItemStack blocks() { return of(pick(OAK_PLANKS, COBBLESTONE, STONE, BRICKS), amount(24, 48)); }
+
+    /** Loot of one start island: a weapon, one piece for every armour slot, blocks, food, a tool and some extras. */
+    static List<ItemStack> islandLoot() {
+        List<ItemStack> l = new ArrayList<>();
+        for (int i = 0; i < ISLAND_CHESTS; i++) l.add(blocks());
+        ItemStack sword = of(pick(STONE_SWORD, STONE_SWORD, IRON_SWORD));
+        l.add(chance(25) ? ench(sword, SHARPNESS, 1) : sword);
+        for (String slot : ARMOR) {
+            String mat = chance(6) ? "DIAMOND" : new String[]{"LEATHER", "GOLDEN", "CHAINMAIL", "CHAINMAIL", "IRON", "IRON"}[U.RND.nextInt(6)];
+            ItemStack a = of(Material.valueOf(mat + slot));
+            l.add(chance(20) ? ench(a, PROTECTION, 1) : a);
         }
-        if (r < 52) {
-            ItemStack s = of(mid ? pick(DIAMOND_SWORD, IRON_SWORD, DIAMOND_AXE) : pick(WOODEN_SWORD, STONE_SWORD, STONE_SWORD, IRON_SWORD, IRON_AXE));
-            return U.RND.nextInt(mid ? 2 : 5) == 0 ? ench(s, U.RND.nextInt(4) == 0 ? FIRE_ASPECT : SHARPNESS, 1) : s;
-        }
-        if (r < 58) return mid ? ench(of(BOW), POWER, 1 + U.RND.nextInt(2)) : of(BOW);
-        if (r < 65) return of(ARROW, 6 + U.RND.nextInt(11));
-        if (r < 72) return of(pick(SNOWBALL, EGG), 8 + U.RND.nextInt(9));
-        if (r < 78) return mid ? of(GOLDEN_APPLE, 1 + U.RND.nextInt(3)) : of(COOKED_BEEF, 4 + U.RND.nextInt(5));
-        if (r < 82) return of(pick(IRON_PICKAXE, DIAMOND_PICKAXE, IRON_AXE));
-        if (r < 86) return of(pick(WATER_BUCKET, LAVA_BUCKET));
-        if (r < 89) return of(pick(FISHING_ROD, FLINT_AND_STEEL, SHIELD));
-        if (r < 92) return of(TNT, 2 + U.RND.nextInt(4));
-        if (r < 95) return of(mid ? ENDER_PEARL : COBWEB, mid ? 1 : 4);
-        if (r < 98) return pot(SPLASH_POTION, mid ? PotionType.STRONG_HEALING : PotionType.SWIFTNESS, 1);
-        return of(EXPERIENCE_BOTTLE, 16);
+        l.add(of(pick(COOKED_BEEF, COOKED_CHICKEN, BREAD), amount(4, 8)));
+        l.add(of(pick(STONE_PICKAXE, IRON_PICKAXE)));
+        l.add(of(pick(STONE_AXE, IRON_AXE)));
+        for (int i = 0; i < 6; i++) islandExtra(l);
+        return l;
     }
+    private static void islandExtra(List<ItemStack> l) {
+        switch (U.RND.nextInt(12)) {
+            case 0 -> { l.add(of(BOW)); l.add(of(ARROW, amount(6, 12))); }
+            case 1, 2 -> l.add(of(pick(SNOWBALL, EGG), amount(8, 16)));
+            case 3 -> l.add(of(pick(WATER_BUCKET, LAVA_BUCKET)));
+            case 4 -> l.add(of(FISHING_ROD));
+            case 5 -> l.add(of(SHIELD));
+            case 6 -> { l.add(of(TNT, amount(2, 4))); l.add(of(FLINT_AND_STEEL)); }
+            case 7 -> l.add(of(WIND_CHARGE, amount(2, 4)));
+            case 8 -> { l.add(of(IRON_INGOT, amount(3, 7))); l.add(of(STICK, 4)); }
+            case 9 -> { l.add(of(EXPERIENCE_BOTTLE, amount(8, 16))); l.add(of(LAPIS_LAZULI, amount(3, 6))); }
+            case 10 -> l.add(pot(SPLASH_POTION, pick2(PotionType.SWIFTNESS, PotionType.HEALING), 1));
+            default -> l.add(chance(40) ? of(GOLDEN_APPLE) : of(COBWEB, 2));
+        }
+    }
+
+    /** Loot of the whole middle: per chest one piece of good armour, plus weapons, healing and utility. */
+    static List<ItemStack> middleLoot(int chests) {
+        List<ItemStack> l = new ArrayList<>();
+        for (int i = 0; i < chests; i++) {
+            ItemStack a = of(Material.valueOf((chance(65) ? "DIAMOND" : "IRON") + ARMOR[i % 4]));
+            l.add(chance(50) || a.getType().name().startsWith("IRON") ? ench(a, PROTECTION, amount(1, 2)) : a);
+            if (i % 2 == 0) l.add(ench(of(pick(DIAMOND_SWORD, DIAMOND_SWORD, IRON_SWORD, DIAMOND_AXE)), SHARPNESS, amount(1, 2)));
+            else l.add(blocks());
+            for (int k = 0; k < 4; k++) middleExtra(l);
+        }
+        return l;
+    }
+    private static void middleExtra(List<ItemStack> l) {
+        switch (U.RND.nextInt(14)) {
+            case 0, 1 -> l.add(of(GOLDEN_APPLE, amount(1, 3)));
+            case 2, 3 -> l.add(pot(SPLASH_POTION, PotionType.STRONG_HEALING, 1));
+            case 4 -> l.add(of(DIAMOND, amount(2, 5)));
+            case 5 -> l.add(of(COBWEB, amount(3, 6)));
+            case 6, 7 -> l.add(of(ENDER_PEARL, amount(1, 2)));
+            case 8 -> { l.add(ench(of(BOW), POWER, amount(1, 2))); l.add(of(ARROW, amount(12, 20))); }
+            case 9 -> l.add(of(WIND_CHARGE, amount(4, 8)));
+            case 10 -> { l.add(of(EXPERIENCE_BOTTLE, amount(16, 32))); l.add(of(LAPIS_LAZULI, amount(6, 12))); }
+            case 11 -> l.add(pot(SPLASH_POTION, pick2(PotionType.STRONG_SWIFTNESS, PotionType.REGENERATION), 1));
+            case 12 -> l.add(of(pick(WATER_BUCKET, LAVA_BUCKET, SHIELD)));
+            default -> l.add(of(TNT, amount(4, 8)));
+        }
+    }
+    private static PotionType pick2(PotionType a, PotionType b) { return U.RND.nextBoolean() ? a : b; }
 
     @Override boolean breakOk(Player p, Block b) { return true; }
     @Override boolean placeOk(Player p, Block b) { return true; }
