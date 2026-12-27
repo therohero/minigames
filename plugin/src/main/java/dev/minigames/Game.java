@@ -102,8 +102,8 @@ abstract class Game {
         build(b);
         if (border <= 0) border = radius;
         int s = slot;
-        b.run(w, ox, radius, () -> {
-            if (!Main.get().games.games.contains(this)) { Build.release(w, s * 1024, radius); return; } // closed while building
+        b.run(w, ox, radius + Scene.REACH, () -> {
+            if (!Main.get().games.games.contains(this)) { Build.release(w, s * 1024, radius + Scene.REACH); return; } // closed while building
             built.run();
         });
     }
@@ -342,7 +342,7 @@ abstract class Game {
     void freeSlot(int s) {
         int x = s * 1024;
         w.getNearbyEntities(new Location(w, x, 100, 0), radius + 40, 400, radius + 40, e -> !(e instanceof Player)).forEach(Entity::remove);
-        Build.release(w, x, radius);
+        Build.release(w, x, radius + Scene.REACH);
         Main.get().games.releaseSlot(s);
         placed.clear();
     }

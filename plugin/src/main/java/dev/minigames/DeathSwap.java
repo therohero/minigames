@@ -40,10 +40,14 @@ final class DeathSwap extends Game {
 
     /** Waiting room in the sky; it disappears once everyone is on the ground. */
     @Override void build(Build b) {
-        b.box(-7, SKY, -7, 7, SKY, 7, Material.GLASS);
+        for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) { // half purple, half green: a swirl like an ender pearl
+            double d = Math.hypot(x, z), a = Math.atan2(z, x) + d * .45;
+            b.set(x, SKY, z, Math.max(Math.abs(x), Math.abs(z)) == 7 ? Material.CRYING_OBSIDIAN : d < 1.5 ? Material.SEA_LANTERN : d >= 6.5 ? Material.GLASS : Math.sin(a) > 0 ? Material.PURPLE_STAINED_GLASS : Material.CYAN_STAINED_GLASS);
+        }
         for (int s : new int[]{-7, 7}) {
             b.box(s, SKY + 1, -7, s, SKY + 3, 7, Material.BARRIER);
             b.box(-7, SKY + 1, s, 7, SKY + 3, s, Material.BARRIER);
+            for (int o : new int[]{-7, 7}) { b.box(s, SKY + 1, o, s, SKY + 2, o, Material.PURPUR_PILLAR); b.set(s, SKY + 3, o, Material.PEARLESCENT_FROGLIGHT); }
         }
     }
     @Override Location spawn(int s) { return ring(s, max, 4, SKY + 1); }

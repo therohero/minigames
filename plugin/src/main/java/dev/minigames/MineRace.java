@@ -31,6 +31,45 @@ final class MineRace extends Versus {
             Material m = LAYERS.get(U.RND.nextInt(LAYERS.size())); // the same for both, so the race is fair
             for (int s = -1; s <= 1; s += 2) b.box(s * X - 1, y, -1, s * X + 1, y, 1, m);
         }
+        mine(b);
+    }
+    /** A cavern around the shafts with ores and galleries, and a winding tower over each of them. */
+    private void mine(Build b) {
+        Scene s = new Scene(b);
+        Material[] ore = {Material.COAL_ORE, Material.IRON_ORE, Material.COPPER_ORE, Material.GOLD_ORE, Material.REDSTONE_ORE, Material.LAPIS_ORE, Material.DIAMOND_ORE, Material.EMERALD_ORE};
+        int out = radius + 4;
+        for (int x = -out - 4; x <= out + 4; x++) for (int z = -out - 4; z <= out + 4; z++) {
+            double d = Math.hypot(x, z);
+            for (int y = BOTTOM - 3; y <= top; y++) {
+                double edge = out + 2.6 * s.noise(x * 1.3 + z, y, 6, 1) - 1;
+                if (d < edge && y > BOTTOM - 3 || d > edge + 2.2 && y > BOTTOM - 3 || d > out + 4) continue;
+                boolean deep = y < BOTTOM + (top - BOTTOM) / 2;
+                double v = s.noise(x * 1.7 - z, y * 1.3, 5, 2);
+                Material m = Scene.chance(.02) ? ore[Scene.r(ore.length)] : deep ? (v > .6 ? Material.TUFF : Material.DEEPSLATE) : v > .7 ? Material.GRANITE : v < .3 ? Material.ANDESITE : Material.STONE;
+                s.set(x, y, z, deep && m.name().endsWith("_ORE") ? Material.valueOf("DEEPSLATE_" + m.name()) : m);
+            }
+        }
+        for (int y = BOTTOM + 6; y < top - 4; y += 12) for (int side = -1; side <= 1; side += 2) { // galleries along the walls
+            for (int x = -8; x <= 8; x++) for (int k = 0; k < 2; k++) {
+                int z = side * (radius + 1 + k);
+                s.set(x, y, z, Material.SPRUCE_PLANKS);
+                if (k == 0) s.set(x, y + 1, z, Material.SPRUCE_FENCE);
+                if (Math.abs(x) % 4 == 0) { s.box(x, y + 1, z, x, y + 3, z, k == 0 ? Material.SPRUCE_FENCE : Material.SPRUCE_LOG); s.set(x, y + 4, z, Material.SPRUCE_PLANKS); if (k == 0 && x % 8 == 0) s.hang(x, y - 1, z, Material.LANTERN); }
+            }
+            s.crates(5, y + 1, side < 0 ? -radius - 3 : radius + 2, Scene.Theme.PINES);
+        }
+        for (int side = -1; side <= 1; side += 2) { // winding towers and corner posts
+            int c = side * X;
+            for (int x = c - 3; x <= c + 3; x += 6) for (int z = -3; z <= 3; z += 6) {
+                for (int y = BOTTOM - 2; y <= top + 9; y++) s.set(x, y, z, (y - BOTTOM) % 8 == 0 ? Material.CHISELED_DEEPSLATE : y > top ? Material.SPRUCE_LOG : Material.STRIPPED_SPRUCE_LOG);
+                s.set(x, top + 7, z + (z < 0 ? 1 : -1), Material.SPRUCE_PLANKS);
+            }
+            s.box(c - 3, top + 10, -3, c + 3, top + 10, 3, Material.SPRUCE_PLANKS); s.box(c - 2, top + 10, -2, c + 2, top + 10, 2, Material.DARK_OAK_PLANKS); s.box(c - 1, top + 10, -1, c + 1, top + 10, 1, Material.AIR);
+            for (int i = 0; i < 16; i++) s.set(c + (int) Math.round(2.6 * Math.cos(i * Math.PI / 8)), top + 13 + (int) Math.round(2.6 * Math.sin(i * Math.PI / 8)), 0, side < 0 ? Material.RED_CONCRETE : Material.BLUE_CONCRETE);
+            s.set(c, top + 13, 0, Material.IRON_BLOCK); s.box(c, top + 8, 0, c, top + 12, 0, Material.IRON_CHAIN); s.hang(c, top + 7, 0, Material.LANTERN);
+            for (int y = BOTTOM + 4; y < top; y += 8) for (int z = -3; z <= 3; z += 6) s.box(c - 2, y, z, c + 2, y, z, Material.SPRUCE_FENCE);
+        }
+        s.done();
     }
     @Override Location spawn(int s) { return at((s % 2 == 0 ? -X : X) + .5, top + 1, .5); }
     @Override void equip(Player p) {

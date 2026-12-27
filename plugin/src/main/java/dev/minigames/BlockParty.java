@@ -35,6 +35,34 @@ final class BlockParty extends Game {
     @Override void build(Build b) {
         shuffle();
         for (int x = 0; x < SIZE; x++) for (int z = 0; z < SIZE; z++) b.set(x - HALF, F, z - HALF, floor[x][z]);
+        club(b);
+    }
+    /** A dance hall around the floor: stands, speakers, a DJ on stage and light beams. All of it is outside the border. */
+    private void club(Build b) {
+        Scene s = new Scene(b);
+        Material[] glow = {Material.PEARLESCENT_FROGLIGHT, Material.VERDANT_FROGLIGHT, Material.OCHRE_FROGLIGHT, Material.SEA_LANTERN};
+        String[] neon = {"MAGENTA", "CYAN", "LIME", "YELLOW", "PINK", "LIGHT_BLUE"};
+        int in = radius + 1;
+        for (int k = 0; k < 12; k++) for (int side = 0; side < 4; side++) for (int a = -in - k; a <= in + k; a++) { // rising stands
+            int d = in + k, x = side < 2 ? a : side == 2 ? d : -d, z = side >= 2 ? a : side == 0 ? d : -d, y = F - 1 + k / 2;
+            s.set(x, y - 1, z, Material.BLACK_CONCRETE);
+            s.set(x, y, z, k == 0 ? (Math.floorMod(a, 4) == 0 ? glow[side] : Material.POLISHED_BLACKSTONE) : k % 2 == 0 ? (Math.floorMod(a, 6) == 0 ? Material.valueOf(neon[Math.floorMod(a / 6 + k, 6)] + "_CONCRETE") : Material.POLISHED_DEEPSLATE) : Material.GRAY_CONCRETE);
+            if (k == 0 && Math.floorMod(a, 4) != 0) s.set(x, y + 1, z, Material.TINTED_GLASS);
+            if (k % 4 == 2 && Math.floorMod(a, 3) != 0 && Math.abs(a) > 8) s.stairs(x, y + 1, z, Material.CRIMSON_STAIRS, side == 0 ? org.bukkit.block.BlockFace.SOUTH : side == 1 ? org.bukkit.block.BlockFace.NORTH : side == 2 ? org.bukkit.block.BlockFace.EAST : org.bukkit.block.BlockFace.WEST, false);
+            if (k == 11 && Math.floorMod(a, 7) == 0) { int c = Math.floorMod(a / 7 + side, 6); s.box(x, y + 1, z, x, y + 9, z, Material.valueOf(neon[c] + "_STAINED_GLASS")); s.set(x, y + 10, z, glow[c % 4]); s.set(x, y + 1, z, Material.POLISHED_BLACKSTONE); }
+        }
+        // the stage
+        s.box(-9, F - 1, -in - 9, 9, F + 1, -in - 2, Material.BLACK_CONCRETE);
+        for (int x = -9; x <= 9; x++) { s.set(x, F + 1, -in - 2, x % 3 == 0 ? Material.PEARLESCENT_FROGLIGHT : Material.POLISHED_BLACKSTONE); for (int z = 3; z <= 9; z++) s.set(x, F + 1, -in - z, (x + z & 1) == 0 ? Material.POLISHED_BLACKSTONE : Material.PURPLE_CONCRETE); }
+        for (int x = -3; x <= 3; x++) { s.set(x, F + 2, -in - 4, x % 2 == 0 ? Material.NOTE_BLOCK : Material.POLISHED_DEEPSLATE); if (Math.abs(x) == 2) s.set(x, F + 3, -in - 4, Material.JUKEBOX); }
+        for (int side = -1; side <= 1; side += 2) { // towers of speakers
+            for (int q = 0; q < 6; q++) for (int x = 6; x <= 8; x++) s.set(side * x, F + 2 + q, -in - 4, x == 7 && q % 3 != 2 ? Material.COAL_BLOCK : Material.GRAY_CONCRETE);
+            s.box(side * 9, F + 2, -in - 8, side * 9, F + 10, -in - 8, Material.IRON_BARS);
+        }
+        for (int x = -9; x <= 9; x++) for (int q = 2; q <= 10; q++) { double d = Math.hypot(x, q - 6); s.set(x, F + q, -in - 9, d < 1.5 ? Material.OCHRE_FROGLIGHT : d < 3 ? Material.MAGENTA_CONCRETE : d < 4.2 ? Material.PURPLE_CONCRETE : (x + q) % 4 == 0 ? Material.BLUE_CONCRETE : Material.BLACK_CONCRETE); }
+        for (int x = -9; x <= 9; x++) s.set(x, F + 11, -in - 8, Material.IRON_BARS);
+        for (int x = -8; x <= 8; x += 4) s.set(x, F + 10, -in - 8, glow[Math.floorMod(x / 4, 4)]);
+        s.done();
     }
 
     /** Draws a new floor, never with the same pattern twice in a row. */

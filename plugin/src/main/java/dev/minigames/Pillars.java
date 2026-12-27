@@ -33,6 +33,25 @@ final class Pillars extends Game {
             Location l = ring(i, max, ringRadius(), 0);
             b.box(l.getBlockX() - ox, 50, l.getBlockZ(), l.getBlockX() - ox, TOP, l.getBlockZ(), Material.BEDROCK);
         }
+        // Everything here lies below the height where players die or outside the border, so it is no use to anyone.
+        Scene s = new Scene(b);
+        int floor = killY - 8, r = radius + 8;
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            double d = Math.hypot(x, z), n = s.noise(x, z, 6, 1);
+            if (d > r - n * 6) continue;
+            s.set(x, floor, z, n > .72 ? Material.MAGMA_BLOCK : n > .62 ? Material.BASALT : n < .2 ? Material.CRYING_OBSIDIAN : Scene.any(Material.BLACKSTONE, Material.BLACKSTONE, Material.DEEPSLATE, Material.GILDED_BLACKSTONE));
+            s.set(x, floor - 1, z, Material.BLACKSTONE);
+            if (n < .5 && Scene.chance(.02)) s.box(x, floor + 1, z, x, floor + 1 + Scene.r(5), z, Material.BASALT, Material.POLISHED_BASALT);
+        }
+        for (int i = 0; i < max; i++) { // broken bases of the pillars
+            Location l = ring(i, max, ringRadius(), 0);
+            int x = l.getBlockX() - ox, z = l.getBlockZ();
+            s.box(x - 1, floor + 1, z - 1, x + 1, floor + 2, z + 1, Material.DEEPSLATE_BRICKS, Material.CRACKED_DEEPSLATE_BRICKS);
+            s.box(x, floor + 3, z, x, killY - 2, z, Material.CHISELED_DEEPSLATE);
+            s.set(x - 1, floor + 3, z - 1, Material.SOUL_LANTERN); s.set(x + 1, floor + 3, z + 1, Material.SOUL_LANTERN);
+        }
+        s.islets(Scene.Theme.VOLCANO, 9, radius + 10, radius + 13, 62, TOP + 6);
+        s.done();
     }
     @Override Location spawn(int s) { return ring(s, max, ringRadius(), TOP + 1); }
     @Override void onStart() { next = 2; }
@@ -53,7 +72,7 @@ final class Pillars extends Game {
     }
     @Override boolean breakOk(Player p, Block b) { return b.getType() != Material.BEDROCK; }
     @Override boolean placeOk(Player p, Block b) { return true; }
-    @Override void explode(List<Block> blocks) { blocks.removeIf(b -> b.getType() == Material.BEDROCK); }
+    @Override void explode(List<Block> blocks) { blocks.removeIf(b -> b.getType() == Material.BEDROCK || b.getY() < killY || outside(b.getLocation().add(.5, 0, .5), 0)); }
     @Override List<String> lines(Player p) {
         List<String> l = new ArrayList<>(super.lines(p));
         int s = type.opt("shrinkSeconds") - time;

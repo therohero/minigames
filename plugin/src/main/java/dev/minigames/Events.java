@@ -182,7 +182,7 @@ final class Events implements Listener {
         if (!(e.getEntity().getShooter() instanceof Player p)) return;
         Game g = of(p);
         if (playing(g, p)) g.projectileHit(p, e);
-        if (g instanceof Spleef && e.getHitBlock() != null && e.getHitBlock().getType() == Material.SNOW_BLOCK) e.getHitBlock().setType(Material.AIR);
+        if (g instanceof Spleef && e.getHitBlock() != null && Spleef.floor(e.getHitBlock()) && !g.outside(e.getHitBlock().getLocation().add(.5, 0, .5), 0)) e.getHitBlock().setType(Material.AIR);
         if (g instanceof BedWars b && e.getEntity() instanceof Snowball && playing(g, p)) b.snowball(p, e.getEntity().getLocation());
     }
     @EventHandler public void egg(PlayerEggThrowEvent e) { if (of(e.getPlayer()) instanceof BedWars) e.setHatching(false); }

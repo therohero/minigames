@@ -37,6 +37,7 @@ final class Lobby {
                 b.set(x, Y + 5, z, SHROOMLIGHT);
                 b.tree((int) Math.round(20 * Math.cos(a)), Y + 1, (int) Math.round(20 * Math.sin(a)), CHERRY_LOG, CHERRY_LEAVES);
             }
+            garden(b);
         }
         b.run(w, 0, 48, () -> {
             for (TextDisplay d : w.getEntitiesByClass(TextDisplay.class)) if (d.getScoreboardTags().contains(TAG)) d.remove();
@@ -49,6 +50,30 @@ final class Lobby {
         });
     }
 
+    /** The park around the plaza: a star in the floor, paths, benches, flowers and rocks below and around. */
+    private static void garden(Build b) {
+        Scene s = new Scene(b);
+        for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) {
+            double d = Math.hypot(x, z), a = Math.atan2(z, x) * 4 / Math.PI, off = Math.abs(a - Math.rint(a)) * d;
+            if (d > 3 && d < 9 && off < (9 - d) * .22) s.set(x, Y, z, ORANGE_CONCRETE); else if (d > 6 && d < 6.9) s.set(x, Y, z, POLISHED_DEEPSLATE);
+        }
+        for (int k = 14; k <= 25; k++) for (int e = -1; e <= 1; e++) { // four paths
+            Material m = e == 0 ? SMOOTH_QUARTZ : POLISHED_ANDESITE;
+            s.set(k, Y, e, m); s.set(-k, Y, e, m); s.set(e, Y, k, m); s.set(e, Y, -k, m);
+        }
+        for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+            s.lamp(i * 16, Y + 1, j * 3, Scene.Theme.CHERRY); s.lamp(j * 3, Y + 1, i * 16, Scene.Theme.CHERRY); s.lamp(i * 24, Y + 1, j * 3, Scene.Theme.CHERRY); s.lamp(j * 3, Y + 1, i * 24, Scene.Theme.CHERRY);
+            s.rock(i * 15, Y + 1, j * 15, 1.6, STONE, ANDESITE, MOSSY_COBBLESTONE);
+        }
+        for (int i = -1; i <= 1; i += 2) { s.bench(i * 20, Y + 1, i < 0 ? 3 : -5, Scene.Theme.CHERRY, i < 0 ? org.bukkit.block.BlockFace.WEST : org.bukkit.block.BlockFace.EAST); s.torii(0, Y + 1, i * 22); }
+        for (int x = -25; x <= 25; x++) for (int z = -25; z <= 25; z++) {
+            double d = Math.hypot(x, z);
+            if (d > 13.5 && d < 25 && Math.min(Math.abs(x), Math.abs(z)) > 1 && s.noise(x, z, 5, 3) > .45 && Scene.chance(.5)) s.free(x, Y + 1, z, Scene.any(PINK_PETALS, SHORT_GRASS, ALLIUM, PINK_TULIP, SHORT_GRASS));
+        }
+        for (int i = 0; i < 10; i++) { int x = Scene.r(21) - 10, z = Scene.r(21) - 10; s.box(x, Y - 13 - Scene.r(7), z, x, Y - 11, z, STONE, ANDESITE); }
+        s.islets(Scene.Theme.CHERRY, 7, 34, 42, Y - 12, Y + 2);
+        s.done();
+    }
     Location spawn() { return new Location(w, .5, Y + 1, .5, 0, 0); }
 
     void send(Player p) {

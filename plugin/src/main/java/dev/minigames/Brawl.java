@@ -28,14 +28,36 @@ final class Brawl extends Versus {
     }
     @Override void build(Build b) {
         if (mode == Mode.KNOCKOUT) {
-            b.disc(0, F - 1, 0, 8, Material.DEEPSLATE_TILES);
-            b.disc(0, F, 0, 9, Material.ORANGE_CONCRETE);
-            b.disc(0, F, 0, 7.5, Material.WHITE_CONCRETE);
+            Scene s = new Scene(b);
+            for (int d = 1; d <= 7; d++) s.disc(0, F - d, 0, 9.4 - d * d * .17, d == 1 ? Material.DEEPSLATE_TILES : d < 4 ? Material.POLISHED_DEEPSLATE : Material.COBBLED_DEEPSLATE, d == 1 ? Material.CRACKED_DEEPSLATE_TILES : Material.DEEPSLATE);
+            for (int i = 0; i < 8; i++) s.chain((int) Math.round(7 * Math.cos(Math.PI * i / 4)), F - 3, (int) Math.round(7 * Math.sin(Math.PI * i / 4)), 2 + i % 2 * 2, Material.LANTERN);
+            s.chain(0, F - 7, 0, 5, Material.SOUL_LANTERN);
+            s.disc(0, F, 0, 9, Material.ORANGE_CONCRETE);
+            s.ring(0, F, 0, 7.5, 8.2, Material.BLACK_CONCRETE);
+            s.disc(0, F, 0, 7.5, Material.WHITE_CONCRETE);
+            s.ring(0, F, 0, 5.5, 6.3, Material.LIGHT_GRAY_CONCRETE);
+            for (int i = 1; i < 6; i++) { s.set(-i, F, 0, Material.RED_CONCRETE); s.set(i, F, 0, Material.BLUE_CONCRETE); }
+            s.ring(0, F, 0, 1.5, 2.6, Material.ORANGE_CONCRETE);
+            s.disc(0, F, 0, 1.5, Material.BLACK_CONCRETE);
+            s.islets(Scene.Theme.CHERRY, 9, 25, 31, F - 12, F + 3);
+            for (int z : new int[]{-27, 27}) { s.box(-6, F - 1, z - 1, 6, F, z + 2, Material.DEEPSLATE_TILES); s.torii(0, F + 1, z); }
+            s.done();
             return;
         }
         Material floor = switch (mode) { case QUAKE -> Material.POLISHED_BLACKSTONE; case SNOWBALL -> Material.SNOW_BLOCK; default -> Material.STONE_BRICKS; };
         Material cover = switch (mode) { case QUAKE -> Material.PURPUR_BLOCK; case SNOWBALL -> Material.PACKED_ICE; default -> Material.MOSSY_COBBLESTONE; };
-        b.box(-R, F, -R, R, F, R, floor);
+        Scene s = new Scene(b);
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++) {
+            int far = Math.max(Math.abs(x), Math.abs(z));
+            double d = Math.hypot(x, z);
+            s.set(x, F, z, switch (mode) {
+                case QUAKE -> far == R || d >= 5.5 && d < 6.5 ? Material.PURPUR_BLOCK : Math.floorMod(x, 11) == 0 && Math.floorMod(z, 11) == 0 ? Material.PEARLESCENT_FROGLIGHT
+                        : Math.floorMod(x, 11) == 0 || Math.floorMod(z, 11) == 0 ? Material.CRYING_OBSIDIAN : (x + z & 1) == 0 && far % 4 == 0 ? Material.POLISHED_BLACKSTONE_BRICKS : floor;
+                case SNOWBALL -> far == R ? Material.STRIPPED_SPRUCE_WOOD : z == 0 ? Material.BLUE_CONCRETE : d >= 5 && d < 6 ? Material.LIGHT_BLUE_CONCRETE : s.noise(x, z, 4, 20) > .7 ? Material.WHITE_CONCRETE : s.noise(x, z, 4, 20) < .22 ? Material.CALCITE : floor;
+                default -> far == R ? Material.CHISELED_STONE_BRICKS : far == 3 ? Material.POLISHED_ANDESITE : Math.min(Math.abs(x), Math.abs(z)) < 2 ? Scene.any(Material.POLISHED_ANDESITE, Material.ANDESITE, Material.STONE_BRICKS)
+                        : s.noise(x, z, 4, 20) > .68 ? Scene.any(Material.MOSSY_STONE_BRICKS, Material.MOSS_BLOCK) : Scene.any(floor, floor, floor, Material.CRACKED_STONE_BRICKS, Material.STONE);
+            });
+        }
         // Every piece of cover has a twin on the other side, so neither player has the better half.
         for (int i = 0; i < 12; i++) {
             int x = U.RND.nextInt(36) - 18, z = 1 + U.RND.nextInt(17), h = 2 + U.RND.nextInt(2);
@@ -43,13 +65,31 @@ final class Brawl extends Versus {
             boolean nearSpawn = false; // keep every respawn point and the middle free
             for (int cx = x; cx <= x2; cx++) for (int cz = z; cz <= z2; cz++) {
                 if (Math.hypot(cx, cz) < 6) nearSpawn = true;
-                for (int s = 0; s < 8; s++) if (Math.hypot(cx - 17 * Math.cos(Math.PI * s / 4), cz - 17 * Math.sin(Math.PI * s / 4)) < 3) nearSpawn = true;
+                for (int n = 0; n < 8; n++) if (Math.hypot(cx - 17 * Math.cos(Math.PI * n / 4), cz - 17 * Math.sin(Math.PI * n / 4)) < 3) nearSpawn = true;
             }
             if (nearSpawn) continue;
-            b.box(x, F + 1, z, x2, F + h, z2, cover);
-            b.box(-x, F + 1, -z, -x2, F + h, -z2, cover);
+            for (int k = 0; k < 4; k++) { // the same wall twice, turned around the middle
+                int a = x == x2 ? x : x + k, c = z == z2 ? z : z + k;
+                for (int q = 1; q <= h; q++) {
+                    boolean end = k % 3 == 0;
+                    Material m = switch (mode) {
+                        case QUAKE -> end ? Material.PURPUR_PILLAR : q == h ? Material.CRYING_OBSIDIAN : cover;
+                        case SNOWBALL -> end ? Material.SPRUCE_LOG : q == h ? Material.SNOW_BLOCK : cover;
+                        default -> end ? (q == h ? Material.CHISELED_STONE_BRICKS : Material.STONE_BRICKS) : Scene.any(cover, Material.MOSSY_STONE_BRICKS, Material.CRACKED_STONE_BRICKS);
+                    };
+                    s.set(a, F + q, c, m); s.set(-a, F + q, -c, m);
+                }
+                Material cap = k % 3 != 0 ? null : switch (mode) { case QUAKE -> Material.END_ROD; case SNOWBALL -> Material.LANTERN; default -> Material.MOSSY_COBBLESTONE_WALL; };
+                if (cap != null) { s.set(a, F + h + 1, c, cap); s.set(-a, F + h + 1, -c, cap); }
+            }
         }
-        if (mode == Mode.HILL) b.box(-2, F + 1, -2, 2, F + 1, 2, Material.GOLD_BLOCK);
+        if (mode == Mode.HILL) {
+            s.box(-2, F + 1, -2, 2, F + 1, 2, Material.GOLD_BLOCK);
+            s.frame(2, F + 1, Material.GOLD_BLOCK, Material.CUT_COPPER, Material.GOLD_BLOCK);
+            s.set(0, F + 1, 0, Material.OCHRE_FROGLIGHT);
+        }
+        s.surround(switch (mode) { case QUAKE -> Scene.Theme.END; case SNOWBALL -> Scene.Theme.SNOW; default -> Scene.Theme.PINES; }, R, F, false);
+        s.done();
     }
     @Override Location spawn(int s) { return ring(s % 2, 2, mode == Mode.KNOCKOUT ? 5 : 17, F + 1); }
     @Override Location home(Player p) {

@@ -26,15 +26,39 @@ final class ArenaFfa extends Game {
     private int goal() { return gun ? GUN_KILLS : Math.max(1, type.opt("killsToWin")); }
 
     @Override void build(Build b) {
-        b.box(-24, F, -24, 24, F, 24, Material.SMOOTH_SANDSTONE);
+        Scene s = new Scene(b);
+        Material brick = gun ? Material.CUT_RED_SANDSTONE : Material.CUT_SANDSTONE, plain = gun ? Material.RED_SANDSTONE : Material.SANDSTONE, smooth = gun ? Material.SMOOTH_RED_SANDSTONE : Material.SMOOTH_SANDSTONE,
+                carved = gun ? Material.CHISELED_RED_SANDSTONE : Material.CHISELED_SANDSTONE, inlay = gun ? Material.BLACK_TERRACOTTA : Material.CYAN_TERRACOTTA;
+        Material slab = gun ? Material.RED_SANDSTONE_SLAB : Material.SANDSTONE_SLAB, stair = gun ? Material.RED_SANDSTONE_STAIRS : Material.SANDSTONE_STAIRS, wall = gun ? Material.RED_SANDSTONE_WALL : Material.SANDSTONE_WALL;
+        for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) { // paved court: a compass around the altar, worn slabs outside
+            double d = Math.hypot(x, z);
+            int far = Math.max(Math.abs(x), Math.abs(z));
+            Material m = far == 23 ? inlay : far == 24 ? brick : d < 9.5 && d >= 8.5 || d >= 14.5 && d < 15.5 ? inlay : d < 14.5 && (Math.abs(x) == Math.abs(z) || x == 0 || z == 0) ? carved
+                    : Math.floorMod(x, 6) == 0 && Math.floorMod(z, 6) == 0 ? carved : s.noise(x, z, 4, 20) > .62 ? plain : s.noise(x, z, 3, 21) > .7 ? brick : smooth;
+            s.set(x, F, z, m);
+        }
         for (int i = 0; i < 26; i++) {
             int x = U.RND.nextInt(42) - 21, z = U.RND.nextInt(42) - 21, h = 2 + U.RND.nextInt(3);
-            if (Math.abs(Math.hypot(x, z) - 18) < 3) continue;
-            b.box(x, F + 1, z, x + (i % 2 == 0 ? 3 : 0), F + h, z + (i % 2 == 0 ? 0 : 3), i % 3 == 0 ? Material.CUT_RED_SANDSTONE : Material.CHISELED_SANDSTONE);
+            int ex = x + (i % 2 == 0 ? 3 : 0), ez = z + (i % 2 == 0 ? 0 : 3);
+            if (Math.abs(Math.hypot(x, z) - 18) < 3 || Math.abs(Math.hypot(ex, ez) - 18) < 1.8 || Math.abs(Math.hypot((x + ex) / 2., (z + ez) / 2.) - 18) < 2.5) continue; // the spawn circle stays free
+            boolean along = i % 2 == 0;
+            for (int k = 0; k < 4; k++) { // a ruined wall: a plinth, carved ends and a broken top
+                int a = x + (along ? k : 0), c = z + (along ? 0 : k);
+                if (Math.max(Math.abs(a), Math.abs(c)) > 22) continue;
+                for (int q = 1; q <= h; q++) s.set(a, F + q, c, q == 1 ? brick : k % 3 == 0 ? (q == h ? carved : brick) : q == h && i % 3 == 0 ? inlay : Scene.any(plain, smooth, brick));
+                if (k % 3 == 0 && i % 4 < 2) s.set(a, F + h + 1, c, wall); else if (Scene.chance(.5)) s.slab(a, F + h + 1, c, slab, false);
+            }
         }
-        b.box(-3, F + 1, -3, 3, F + 2, 3, Material.CUT_SANDSTONE);
-        b.box(-4, F + 1, -1, -4, F + 1, 1, Material.CUT_SANDSTONE);
-        b.box(4, F + 1, -1, 4, F + 1, 1, Material.CUT_SANDSTONE);
+        s.box(-3, F + 1, -3, 3, F + 3, 3, Material.AIR);
+        s.box(-3, F + 1, -3, 3, F + 1, 3, brick);
+        s.box(-3, F + 2, -3, 3, F + 2, 3, smooth);
+        s.frame(3, F + 2, brick, carved);
+        s.frame(1, F + 2, inlay);
+        s.set(0, F + 2, 0, Material.GOLD_BLOCK);
+        for (int x : new int[]{-3, 3}) for (int z : new int[]{-3, 3}) { s.box(x, F + 1, z, x, F + 4, z, brick); s.set(x, F + 2, z, carved); s.set(x, F + 5, z, wall); s.set(x, F + 6, z, gun ? Material.SOUL_LANTERN : Material.LANTERN); }
+        for (int z = -1; z <= 1; z++) { s.stairs(-4, F + 1, z, stair, org.bukkit.block.BlockFace.EAST, false); s.stairs(4, F + 1, z, stair, org.bukkit.block.BlockFace.WEST, false); }
+        s.surround(gun ? Scene.Theme.BADLANDS : Scene.Theme.DESERT, 24, F, false);
+        s.done();
     }
     @Override Location spawn(int s) { return ring(s, max, 18, F + 1); }
     @Override void onStart() { players.forEach(this::equip); }

@@ -80,11 +80,13 @@ final class BedWars extends Game {
 
     // ---- map ----
     @Override void build(Build b) {
+        Scene s = new Scene(b);
         for (Team t : teams) {
             t.x = (int) Math.round(ringR * t.dx);
             t.z = (int) Math.round(ringR * t.dz);
             b.island(t.x, TOP, t.z, 11, 6, t.c.of("TERRACOTTA"), DIRT, STONE);
             b.disc(t.x, TOP, t.z, 9.5, GRASS_BLOCK);
+            home(s, t);
             int[] g = off(t, 8, 0);
             b.disc(g[0], TOP, g[1], 1.5, SMOOTH_STONE);
             // bed, on the side facing the centre
@@ -107,14 +109,66 @@ final class BedWars extends Game {
             int x = (int) Math.round(ringR * .55 * Math.cos(a)), z = (int) Math.round(ringR * .55 * Math.sin(a));
             b.island(x, TOP, z, 5, 4, STONE, ANDESITE, STONE);
             b.set(x, TOP, z, DIAMOND_BLOCK);
+            shrine(s, x, z, LIGHT_BLUE_STAINED_GLASS);
             diamonds.add(new int[]{x, z});
         }
         b.island(0, TOP, 0, 14, 7, STONE_BRICKS, STONE, STONE);
-        for (int s = -1; s <= 1; s += 2) {
-            b.set(s * 8, TOP, s * 8, EMERALD_BLOCK);
-            emeralds.add(new int[]{s * 8, s * 8});
-            b.box(-1 + s * 4, TOP + 1, -1 - s * 4, 1 + s * 4, TOP + 3, 1 - s * 4, MOSSY_STONE_BRICKS);
+        middle(s);
+        for (int i = -1; i <= 1; i += 2) {
+            b.set(i * 8, TOP, i * 8, EMERALD_BLOCK);
+            emeralds.add(new int[]{i * 8, i * 8});
+            shrine(s, i * 8, i * 8, LIME_STAINED_GLASS);
         }
+        s.done();
+        for (Team t : teams) for (int part = 0; part < 2; part++) b.set(t.bed[part * 2], TOP, t.bed[part * 2 + 1], t.c.of("CONCRETE"));
+    }
+    /** What makes an island a home: paths, a framed generator, hedges, two trees behind the shops and roots below. Beds, chests, shops and the way out stay clear. */
+    private void home(Scene s, Team t) {
+        Material wool = t.c.of("WOOL"), glass = t.c.of("STAINED_GLASS");
+        for (int o = -6; o <= 6; o++) { int[] p = off(t, o, 0); s.set(p[0], TOP, p[1], Scene.any(PACKED_MUD, PACKED_MUD, COARSE_DIRT)); }
+        for (int i = -5; i <= 5; i++) { int[] p = off(t, 3, i); s.set(p[0], TOP, p[1], Scene.any(PACKED_MUD, COARSE_DIRT)); }
+        for (int side = -1; side <= 1; side += 2) {
+            int[] p = off(t, 3, side * 6); // the ground of each shop
+            s.disc(p[0], TOP, p[1], 1.5, STRIPPED_OAK_WOOD, OAK_PLANKS);
+            int[] tr = off(t, -1, side * 8);
+            s.tree(tr[0], TOP + 1, tr[1], Scene.Theme.MEADOW);
+            int[] gate = off(t, -9, side * 4); // lamps in the team colour where the bridges start
+            s.set(gate[0], TOP + 1, gate[1], STONE_BRICK_WALL); s.set(gate[0], TOP + 2, gate[1], OAK_FENCE); s.set(gate[0], TOP + 3, gate[1], glass); s.set(gate[0], TOP + 4, gate[1], SEA_LANTERN); s.set(gate[0], TOP + 5, gate[1], wool);
+            int[] post = off(t, 10, side * 3); // posts behind the generator
+            s.box(post[0], TOP + 1, post[1], post[0], TOP + 3, post[1], STONE_BRICKS); s.set(post[0], TOP + 4, post[1], LANTERN); s.set(post[0], TOP + 2, post[1], CHISELED_STONE_BRICKS);
+        }
+        int[] g = off(t, 8, 0);
+        s.ring(g[0], TOP, g[1], 1.5, 2.3, CHISELED_STONE_BRICKS, POLISHED_ANDESITE);
+        for (int i = 0; i < 26; i++) { // plants along the edge
+            double a = 2 * Math.PI * i / 26;
+            int x = t.x + (int) Math.round(8.6 * Math.cos(a)), z = t.z + (int) Math.round(8.6 * Math.sin(a));
+            double out = (x - t.x) * t.dx + (z - t.z) * t.dz, side = Math.abs(-(x - t.x) * t.dz + (z - t.z) * t.dx);
+            if (side < 5 || out > 1) continue;
+            s.free(x, TOP + 1, z, Scene.any(SHORT_GRASS, FERN, AZURE_BLUET, POPPY, SHORT_GRASS));
+        }
+        for (int i = 0; i < 7; i++) { int x = t.x + Scene.r(9) - 4, z = t.z + Scene.r(9) - 4; s.box(x, TOP - 9 - Scene.r(3), z, x, TOP - 7, z, STONE, ANDESITE); }
+        for (int i = 0; i < 3; i++) s.chain(t.x + (i - 1) * 5, TOP - 5, t.z + (i % 2) * 5 - 2, 2 + i, LANTERN);
+    }
+    /** A ring of stone, corner posts (none on the waiting circle) and coloured glass around a generator; items still fall in the middle. */
+    private static void shrine(Scene s, int x, int z, Material glass) {
+        for (int a = -2; a <= 2; a++) for (int c = -2; c <= 2; c++) if (Math.max(Math.abs(a), Math.abs(c)) == 2) s.set(x + a, TOP, z + c, (a + c & 1) == 0 ? CHISELED_STONE_BRICKS : POLISHED_ANDESITE); else if (a != 0 || c != 0) s.set(x + a, TOP, z + c, SMOOTH_STONE);
+        for (int a = -2; a <= 2; a += 4) for (int c = -2; c <= 2; c += 4) if (Math.hypot(x + a, z + c) > 9.5) { s.box(x + a, TOP + 1, z + c, x + a, TOP + 2, z + c, STONE_BRICK_WALL); s.set(x + a, TOP + 3, z + c, glass); s.slab(x + a, TOP + 4, z + c, STONE_BRICK_SLAB, false); }
+        s.chain(x, TOP - 4, z, 2, LANTERN);
+    }
+    /** The ruin in the middle: a worn floor, two broken halls and overgrown edges. */
+    private static void middle(Scene s) {
+        for (int x = -14; x <= 14; x++) for (int z = -14; z <= 14; z++) {
+            double d = Math.hypot(x, z), n = s.noise(x, z, 4, 20);
+            if (d > 14) continue;
+            s.set(x, TOP, z, d < 2.5 ? CHISELED_STONE_BRICKS : d >= 5 && d < 6 || d > 13 ? POLISHED_ANDESITE : n > .68 ? Scene.any(MOSS_BLOCK, MOSSY_STONE_BRICKS) : Scene.any(STONE_BRICKS, STONE_BRICKS, STONE_BRICKS, CRACKED_STONE_BRICKS, ANDESITE));
+        }
+        for (int i = -1; i <= 1; i += 2) {
+            int x = i * 4, z = -i * 4;
+            s.box(x - 1, TOP + 1, z - 1, x + 1, TOP + 3, z + 1, MOSSY_STONE_BRICKS, MOSSY_COBBLESTONE, STONE_BRICKS);
+            for (int a = -1; a <= 1; a += 2) for (int c = -1; c <= 1; c += 2) { s.set(x + a, TOP + 2, z + c, CHISELED_STONE_BRICKS); if (a == i) { s.set(x + a, TOP + 4, z + c, STONE_BRICK_WALL); if (c == i) s.set(x + a, TOP + 5, z + c, LANTERN); } }
+            s.set(x, TOP + 4, z, MOSS_BLOCK); s.set(x, TOP + 5, z, FLOWERING_AZALEA); s.slab(x - i, TOP + 4, z, MOSSY_STONE_BRICK_SLAB, false);
+        }
+        for (int i = 0; i < 9; i++) { double a = 2 * Math.PI * i / 9; int x = (int) Math.round(8 * Math.cos(a)), z = (int) Math.round(8 * Math.sin(a)); int n = 3 + Scene.r(5); s.box(x, TOP - 7 - n, z, x, TOP - 5, z, STONE, ANDESITE, MOSSY_COBBLESTONE); if (i % 2 == 0) s.chain((int) Math.round(12 * Math.cos(a)), TOP - 3, (int) Math.round(12 * Math.sin(a)), 3, LANTERN); }
     }
     /** Island position: 'out' blocks away from the map centre and 'side' blocks sideways. */
     private int[] off(Team t, double out, double side) { return new int[]{(int) Math.round(t.x + t.dx * out - t.dz * side), (int) Math.round(t.z + t.dz * out + t.dx * side)}; }

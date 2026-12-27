@@ -48,9 +48,16 @@ final class Duel extends Game {
     @Override void build(Build b) {
         if (kit.has(Flag.SUMO)) {
             killY = FLOOR - 4;
-            b.disc(0, FLOOR - 1, 0, 7.4, Material.SMOOTH_QUARTZ);
-            b.disc(0, FLOOR, 0, 7.4, Material.LIGHT_BLUE_CONCRETE);
-            b.disc(0, FLOOR, 0, 5.9, Material.WHITE_CONCRETE);
+            Scene s = new Scene(b);
+            for (int d = 1; d <= 6; d++) s.disc(0, FLOOR - d, 0, 7.4 - d * d * .17, d == 1 ? Material.SMOOTH_QUARTZ : d < 4 ? Material.PRISMARINE_BRICKS : Material.DARK_PRISMARINE);
+            s.disc(0, FLOOR, 0, 7.4, Material.LIGHT_BLUE_CONCRETE);
+            s.disc(0, FLOOR, 0, 5.9, Material.WHITE_CONCRETE);
+            s.ring(0, FLOOR, 0, 3.4, 4.2, Material.CYAN_CONCRETE);
+            s.box(0, FLOOR, -1, 0, FLOOR, 1, Material.LIGHT_BLUE_CONCRETE); s.box(-1, FLOOR, 0, 1, FLOOR, 0, Material.LIGHT_BLUE_CONCRETE);
+            for (int i = 0; i < 6; i++) s.chain((int) Math.round(5 * Math.cos(Math.PI * i / 3)), FLOOR - 3, (int) Math.round(5 * Math.sin(Math.PI * i / 3)), 2 + i % 2 * 2, Material.LANTERN);
+            s.islets(Scene.Theme.CHERRY, 8, 23, 29, FLOOR - 9, FLOOR + 3);
+            for (int z : new int[]{-24, 24}) { s.box(-6, FLOOR - 1, z - 1, 6, FLOOR, z + 2, Material.PRISMARINE_BRICKS); s.torii(0, FLOOR + 1, z); }
+            s.done();
             return;
         }
         int depth = kit.has(Flag.BIG) ? 2 : 9, r = radius;
@@ -58,11 +65,24 @@ final class Duel extends Game {
         b.box(-r, FLOOR - depth, -r, r, FLOOR - depth, r, Material.BEDROCK);
         if (depth > 4) b.box(-r, FLOOR - depth + 1, -r, r, FLOOR - 3, r, Material.STONE);
         b.box(-r, FLOOR - (depth > 4 ? 2 : 1), -r, r, FLOOR - 1, r, Material.DIRT);
-        b.box(-r, FLOOR, -r, r, FLOOR, r, Material.GRASS_BLOCK);
+        Scene s = new Scene(b);
+        Scene.Theme theme = new Scene.Theme[]{Scene.Theme.MEADOW, Scene.Theme.BIRCH, Scene.Theme.CHERRY, Scene.Theme.PINES}[U.RND.nextInt(4)];
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) { // flat ground in natural patches; nothing stands on it
+            double n = s.noise(x, z, 7, 20);
+            b.set(x, FLOOR, z, n > .74 ? Scene.any(Material.COARSE_DIRT, Material.PODZOL, Material.GRASS_BLOCK) : n < .16 ? Scene.any(Material.PODZOL, Material.GRASS_BLOCK) : Material.GRASS_BLOCK);
+        }
+        s.surround(theme, r, FLOOR, false);
         if (kit.has(Flag.BIG)) for (int i = 0; i < 8; i++) { // towers to take off from
             Location l = ring(i, 8, 60, 0);
             b.box((int) l.getX() - ox - 1, FLOOR + 1, l.getBlockZ() - 1, (int) l.getX() - ox + 1, FLOOR + 25, l.getBlockZ() + 1, Material.STONE_BRICKS);
+            int x = (int) l.getX() - ox, z = l.getBlockZ();
+            for (int y = 1; y <= 25; y++) for (int a = -1; a <= 1; a++) for (int c = -1; c <= 1; c++) if (a != 0 && c != 0) b.set(x + a, FLOOR + y, z + c, y % 6 == 0 ? Material.CHISELED_STONE_BRICKS : Material.POLISHED_ANDESITE); else if (Scene.chance(.25)) b.set(x + a, FLOOR + y, z + c, Scene.any(Material.MOSSY_STONE_BRICKS, Material.CRACKED_STONE_BRICKS));
+            for (int e = -1; e <= 1; e++) for (int q : new int[]{1, 24}) { // a foot and a collar
+                s.stairs(x + e, FLOOR + q, z - 2, Material.STONE_BRICK_STAIRS, org.bukkit.block.BlockFace.SOUTH, q > 1); s.stairs(x + e, FLOOR + q, z + 2, Material.STONE_BRICK_STAIRS, org.bukkit.block.BlockFace.NORTH, q > 1);
+                s.stairs(x - 2, FLOOR + q, z + e, Material.STONE_BRICK_STAIRS, org.bukkit.block.BlockFace.EAST, q > 1); s.stairs(x + 2, FLOOR + q, z + e, Material.STONE_BRICK_STAIRS, org.bukkit.block.BlockFace.WEST, q > 1);
+            }
         }
+        s.done();
     }
 
     @Override Location spawn(int s) {
@@ -107,7 +127,7 @@ final class Duel extends Game {
 
     @Override boolean breakOk(Player p, Block b) { return kit.has(Flag.BUILD) && b.getType() != Material.BEDROCK; }
     @Override boolean placeOk(Player p, Block b) { return kit.has(Flag.BUILD); }
-    @Override void explode(List<Block> blocks) { if (!kit.has(Flag.BUILD)) blocks.clear(); }
+    @Override void explode(List<Block> blocks) { if (!kit.has(Flag.BUILD)) blocks.clear(); else blocks.removeIf(b -> outside(b.getLocation().add(.5, 0, .5), 0)); }
 
     @Override void interact(PlayerInteractEvent e) {
         // Ender chests keep their items between matches, which would get around the kit rules.
