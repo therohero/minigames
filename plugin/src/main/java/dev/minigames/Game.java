@@ -60,6 +60,8 @@ abstract class Game {
     interface BlockBreak { void noDrops(); }
     void interact(PlayerInteractEvent e) {}
     void interactEntity(PlayerInteractEntityEvent e) {}
+    /** A player hits something that is not a player, invulnerable or not. */
+    void attackEntity(Player p, Entity e) {}
     void openInventory(Player p, Inventory top) {}
     void closeInventory(Player p, Inventory top) {}
     /** A click or drag while a container is open; slots are raw slots. */
@@ -70,6 +72,8 @@ abstract class Game {
     void explode(List<Block> blocks) { blocks.clear(); }
     void quitAlive(Player p) {}
     List<String> lines(Player p) { return List.of("<white>Alive: <green>" + alive.size(), "<white>Kills: <green>" + kills.getOrDefault(p, 0)); }
+    /** The whole sidebar of a running match, or null for the usual clock followed by {@link #lines}. */
+    List<String> board(Player p) { return null; }
     String label() { return type.name; }
 
     Location at(double x, double y, double z) { return new Location(w, ox + x, y, z); }
@@ -195,6 +199,24 @@ abstract class Game {
     }
 
     boolean hasTeams() { return false; }
+    /** Puts everyone into one of n teams: parties stay together, everyone else fills the emptiest team. */
+    int[] fillTeams(int n) {
+        int size = max / n;
+        int[] count = new int[n];
+        Set<Player> done = new HashSet<>();
+        for (Player p : players) {
+            if (done.contains(p)) continue;
+            List<Player> group = Main.get().parties.of(p).stream().filter(players::contains).filter(o -> !done.contains(o)).toList();
+            for (Player m : group) {
+                int best = done.contains(p) && count[team.get(p)] < size ? team.get(p) : -1;
+                if (best < 0) for (int i = 0; i < count.length; i++) if (count[i] < size && (best < 0 || count[i] < count[best])) best = i;
+                team.put(m, best);
+                count[best]++;
+                done.add(m);
+            }
+        }
+        return count;
+    }
     NamedTextColor color(int t) { return NamedTextColor.WHITE; }
     void refreshColors() {
         Map<Player, NamedTextColor> m = new LinkedHashMap<>();
@@ -235,6 +257,8 @@ abstract class Game {
     }
 
     private void drawBoard(Player p) {
+        List<String> own = state.ordinal() < State.RUNNING.ordinal() ? null : board(p);
+        if (own != null) { Board.update(p, "<gradient:#ffb347:#ff5e62><bold>" + label().toUpperCase(), own); return; }
         List<String> l = new ArrayList<>();
         l.add("<dark_gray>" + (state == State.RUNNING ? U.clock(time) : state.name().toLowerCase()) + " #" + id);
         l.add("");

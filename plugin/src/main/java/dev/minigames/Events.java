@@ -12,6 +12,7 @@ import org.bukkit.event.player.*;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
 import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.inventory.ItemStack;
 
 /** Routes server events to the match they belong to, and protects everything else. */
@@ -152,6 +153,7 @@ final class Events implements Listener {
     @EventHandler(ignoreCancelled = true) public void fluid(BlockFromToEvent e) {
         Game g = main.games.at(e.getToBlock().getLocation());
         if (g == null || g.outside(e.getToBlock().getLocation().add(.5, 0, .5), 0)) e.setCancelled(true);
+        else if (g instanceof Cookies) e.setCancelled(true); // the wells stay in their basin
         else if (g instanceof BedWars && !e.getToBlock().getType().isAir() && !e.getToBlock().isLiquid()) e.setCancelled(true);
     }
     /** Coral is a building block in SkyWars, so it must not die out of water; covered grass on its maps stays grass. */
@@ -175,6 +177,7 @@ final class Events implements Listener {
         Game g = of(e.getPlayer());
         if (g == null) { if (!admin(e.getPlayer())) e.setCancelled(true); } else g.interactEntity(e);
     }
+    @EventHandler public void attack(PrePlayerAttackEntityEvent e) { if (!(e.getAttacked() instanceof Player) && of(e.getPlayer()) instanceof Game g && playing(g, e.getPlayer())) g.attackEntity(e.getPlayer(), e.getAttacked()); }
     @EventHandler public void launch(ProjectileLaunchEvent e) {
         if (e.getEntity().getShooter() instanceof Player p && !playing(of(p), p) && !admin(p)) e.setCancelled(true);
     }
@@ -187,6 +190,7 @@ final class Events implements Listener {
     }
     @EventHandler public void egg(PlayerEggThrowEvent e) { if (of(e.getPlayer()) instanceof BedWars) e.setHatching(false); }
     @EventHandler public void drink(PlayerItemConsumeEvent e) {
+        if (of(e.getPlayer()) instanceof Cookies && e.getItem().getType() == Material.POTION) e.setReplacement(new ItemStack(Material.AIR));
         if (!(of(e.getPlayer()) instanceof BedWars b) || !playing(b, e.getPlayer())) return;
         if (e.getItem().getType() == Material.MILK_BUCKET) { e.setCancelled(true); e.getPlayer().getInventory().getItem(e.getHand()).subtract(); b.milk(e.getPlayer()); }
         else if (e.getItem().getType() == Material.POTION) e.setReplacement(new ItemStack(Material.AIR));

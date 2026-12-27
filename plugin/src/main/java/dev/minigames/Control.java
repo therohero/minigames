@@ -156,7 +156,7 @@ final class Control {
                 String k = str(j, "key");
                 int v = j.get("value").getAsInt();
                 if (!t.opts.containsKey(k)) throw new IllegalArgumentException("Unknown setting");
-                if (v < 0 || v > 100_000 || k.endsWith("Players") && (v < 1 || v > 32) || k.equals("teams") && (v < 2 || v > 8) || k.equals("teamSize") && (v < 1 || v > 4) || k.equals("swapSeconds") && v < 15 || (k.equals("maxMinutes") || k.equals("runners")) && v < 1 || k.equals("layers") && (v < 1 || v > 5)
+                if (v < 0 || v > 100_000 || k.endsWith("Players") && (v < 1 || v > 32) || k.equals("teams") && (v < 2 || v > 8) || k.equals("teamSize") && (v < 1 || v > 4) || k.equals("swapSeconds") && v < 15 || (k.equals("maxMinutes") || k.equals("runners")) && v < 1 || k.equals("layers") && (v < 1 || v > 5) || k.equals("towerCookies") && v < 1 || k.equals("oldCombat") && v > 1
                         || (k.endsWith("Ticks") || k.equals("diamondSeconds") || k.equals("emeraldSeconds")) && v < 1) throw new IllegalArgumentException(v + " is out of range for " + k);
                 t.opts.put(k, v);
                 main.games.saveSettings();

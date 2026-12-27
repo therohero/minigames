@@ -180,21 +180,7 @@ final class BedWars extends Game {
     private Location home(Team t) { int[] o = off(t, 4, 0); return facing(o[0] + .5, TOP + 1, o[1] + .5); }
 
     @Override void onStart() {
-        // parties stay together, everyone else fills the emptiest team
-        int size = max / teams.size();
-        int[] count = new int[teams.size()];
-        Set<Player> done = new HashSet<>();
-        for (Player p : players) {
-            if (done.contains(p)) continue;
-            List<Player> group = Main.get().parties.of(p).stream().filter(players::contains).filter(o -> !done.contains(o)).toList();
-            for (Player m : group) {
-                int best = done.contains(p) && count[team.get(p)] < size ? team.get(p) : -1;
-                if (best < 0) for (int i = 0; i < count.length; i++) if (count[i] < size && (best < 0 || count[i] < count[best])) best = i;
-                team.put(m, best);
-                count[best]++;
-                done.add(m);
-            }
-        }
+        int[] count = fillTeams(teams.size());
         for (Team t : teams) {
             villager(off(t, 3, 6), t, "<yellow><bold>ITEM SHOP", "shop");
             villager(off(t, 3, -6), t, "<aqua><bold>UPGRADES", "upgrades");
