@@ -41,6 +41,7 @@ public final class Main extends JavaPlugin {
         games = new Manager(this);
         lobby = new Lobby(lobbyWorld);
         getServer().getPluginManager().registerEvents(new Events(this), this);
+        getServer().getPluginManager().registerEvents(new Arrows(this), this);
         getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
         getServer().getPluginManager().registerEvents(new KitRoom.Clicks(), this);
         Commands cmd = new Commands(this);

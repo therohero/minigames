@@ -12,7 +12,7 @@ Needs Java 25. There is no linter; the only tests are the match tests below.
 
 Pushing a tag such as `v1.0.0` publishes both jars as a GitHub release.
 
-`tools/matchtest/run.sh [cookies] [solo] [duo] [maps] [old_duels] [old_ffa]` plays Cookies, SpeedUHC and 1.8 mode matches with simulated players and loads the SkyWars maps on throwaway Paper servers (its head says what it needs) and ends with `RESULT good N bad 0` for each. It takes a few minutes because it runs two servers at a time; run it after changes to those modes, the maps, `Game` or `Events`.
+`tools/matchtest/run.sh [cookies] [solo] [duo] [maps] [old_duels] [old_ffa] [arrows]` plays Cookies, SpeedUHC and 1.8 mode matches with simulated players and loads the SkyWars maps and shoots arrows on throwaway Paper servers (its head says what it needs) and ends with `RESULT good N bad 0` for each. It takes a few minutes because it runs two servers at a time; run it after changes to those modes, the maps, `Game`, `Events` or `Arrows`.
 
 To check other plugin behaviour, run it on a real Paper server. Use a copy outside the repo on another port: `server/` is the user's live server (git-ignored), with their stats and settings.
 
@@ -48,6 +48,8 @@ Two Gradle modules:
 **Achievements.** `Feats` holds GommeHD's achievements for SpeedUHC and Cookies, and SpeedUHC's levels and ranking points, all in `stats.yml`. The matches report what happens with `reach`, `add` (counts over all rounds) and `addNew`. Four Cookies achievements are riddles nobody has solved: they are listed but cannot be earned, so do not invent a solution. In `Game.death`, `fatal` is the hit that kills; `getLastDamageCause` is the one before it, because deaths are cancelled.
 
 **Events.** `Events` is the main listener: it finds the match for a player or location through `Manager` and calls the hooks on `Game`. Put game rules in those hooks rather than in new listeners. Deaths are intercepted before they happen and become `Game.death`, so vanilla death logic does not run.
+
+**Arrows.** `Arrows` corrects arrows and tridents in all games: full hitbox margin from the first tick, hits when a player runs into an arrow between ticks, and a rewind of 2 to 4 ticks (by the shooter's ping) for targets the shooter's client draws late. It relies on the tick order packets, scheduler, arrows.
 
 **Text** is MiniMessage, through `U.t` and `U.msg`. `U.reset` returns a player to a clean state between phases.
 
