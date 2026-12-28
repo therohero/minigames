@@ -8,7 +8,7 @@ import java.util.*;
 
 /** Two identical random courses side by side. First to the end wins. */
 final class ParkourRace extends Versus {
-    private static final int F = 85, LANE = 9, START = -38;
+    private static final int F = 85, LANE = 9, START = -152;
     /** One landing spot; half is 0 for a single block and 1 or 2 for a 3x3 checkpoint or 5x5 platform. */
     private record Step(int x, int y, int z, int half) {}
     private final List<Step> steps = new ArrayList<>();
@@ -17,11 +17,11 @@ final class ParkourRace extends Versus {
     ParkourRace(GameType t) {
         super(t);
         frozenStart = true;
-        radius = 46;
+        radius = 160;
         killY = F - 12;
         steps.add(new Step(0, F, START, 2));
         int x = 0, y = F, edge = START + 2;
-        for (int i = 1; edge < 32; i++) {
+        for (int i = 1; edge < 146; i++) {
             int half = i % 6 == 0 ? 1 : 0, up = U.RND.nextInt(3) - 1;
             if (y + up > F + 5 || y + up < F - 5) up = 0;
             int gap = up > 0 ? 3 : 3 + U.RND.nextInt(2);
@@ -48,9 +48,9 @@ final class ParkourRace extends Versus {
             b.box(x - s.half, s.y, s.z - s.half, x + s.half, s.y, s.z + s.half, m);
             under(d, s, x, side, i);
         }
-        for (int i = 0; i < 8; i++) { // rocks and clouds beside and below the course, too low to land on
-            d.islet((i % 2 == 0 ? -1 : 1) * (28 + Scene.r(10)), F - 16 + Scene.r(14), -40 + i * 11, 3.5 + U.RND.nextDouble() * 3, i % 4 < 2 ? Scene.Theme.CHERRY : Scene.Theme.MEADOW);
-            d.cloud(Scene.r(50) - 25, F - 24 - Scene.r(6), -40 + i * 11);
+        for (int i = 0; START - 2 + i * 11 <= radius; i++) { // rocks and clouds beside and below the course, too low to land on
+            d.islet((i % 2 == 0 ? -1 : 1) * (28 + Scene.r(10)), F - 16 + Scene.r(14), START - 2 + i * 11, 3.5 + U.RND.nextDouble() * 3, i % 4 < 2 ? Scene.Theme.CHERRY : Scene.Theme.MEADOW);
+            d.cloud(Scene.r(50) - 25, F - 24 - Scene.r(6), START - 2 + i * 11);
         }
         d.done();
     }
