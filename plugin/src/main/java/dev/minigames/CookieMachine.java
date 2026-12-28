@@ -15,12 +15,12 @@ import static org.bukkit.Material.*;
 /** A machine of Cookies: it puts itself together block by block and then drops cookies (or fences) for anyone to pick up. */
 final class CookieMachine {
     /**
-     * Prices and limits per team are GommeHD's. How much each machine makes was never published; the order is known (the shrine is by far the best),
-     * and the numbers here pay a machine back within four to seven minutes, faster the more it costs.
+     * Prices and limits per team are GommeHD's. How much each machine makes was never published: drill (0.7 a second) and shrine (2 a second) are measured
+     * from a recording of May 2024, the others are estimated from them. All pay for themselves within two and a half to five minutes.
      */
     enum Kind {
-        PFLANZE("Pflanze", COARSE_DIRT, 30, 15, 240, 1), BRUNNEN("Brunnen", HOPPER, 50, 10, 160, 1), ZAUN("Zaungenerator", CRAFTING_TABLE, 75, 5, 200, 1),
-        BAUM("Cookiebaum", OAK_LEAVES, 100, 8, 900, 14), FABRIK("Fabrik", FURNACE, 80, 10, 90, 1), BOHRER("Bohrer", QUARTZ_BLOCK, 150, 8, 45, 1), SCHREIN("Schrein", ENDER_CHEST, 300, 6, 40, 2);
+        PFLANZE("Pflanze", COARSE_DIRT, 30, 15, 160, 1), BRUNNEN("Brunnen", HOPPER, 50, 10, 110, 1), ZAUN("Zaungenerator", CRAFTING_TABLE, 75, 5, 200, 1),
+        BAUM("Cookiebaum", OAK_LEAVES, 100, 8, 600, 14), FABRIK("Fabrik", FURNACE, 80, 10, 60, 1), BOHRER("Bohrer", QUARTZ_BLOCK, 150, 8, 30, 1), SCHREIN("Schrein", ENDER_CHEST, 300, 6, 20, 2);
         final String name; final Material icon; final int price, max, ticks, amount;
         Kind(String name, Material icon, int price, int max, int ticks, int amount) { this.name = name; this.icon = icon; this.price = price; this.max = max; this.ticks = ticks; this.amount = amount; }
     }
@@ -125,14 +125,14 @@ final class CookieMachine {
             return;
         }
         age += 2;
-        if (age < (slow ? 2 * kind.ticks : kind.ticks)) return;
+        if (age < (slow ? 2 : 1) * kind.ticks * Cookies.QUICK[team.up(CookieShop.Up.QUICKSPAWN)]) return;
         age = 0;
         int lying = 0;
         for (Item i : base.getWorld().getNearbyEntitiesByType(Item.class, out, 2.5)) lying += i.getItemStack().getAmount();
         if (lying >= 96) return; // nobody collects, so do not flood the server
         for (int i = 0; i < kind.amount; i++) {
             Location l = kind.amount > 4 ? base.getLocation().add(.5 + (U.RND.nextDouble() - .5) * 4, 2.4, .5 + (U.RND.nextDouble() - .5) * 4) : out;
-            ItemStack drop = kind == Kind.ZAUN ? U.of(U.RND.nextInt(10) == 0 ? OAK_FENCE_GATE : OAK_FENCE) : null;
+            ItemStack drop = kind == Kind.ZAUN ? U.of(U.RND.nextInt(10) == 0 ? OAK_FENCE_GATE : OAK_FENCE) : U.RND.nextInt(10) == 0 ? Cookies.cookieBlock() : null; // about every tenth drop in the recording was a cookie block
             if (drop == null) Cookies.cookies(l, 1); else base.getWorld().dropItem(l, drop);
         }
         base.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, out, 3, .2, .2, .2);

@@ -23,13 +23,15 @@ import static org.bukkit.Material.*;
 
 /**
  * GommeHD's Cookies: collect cookies, build machines, buy upgrades and pay Ollis Papa until Olli has filled your tower. Texts are the German originals.
- * The rules follow the mode's last state (Minecraft 1.20, 2023). What no source states is marked with "assumed".
+ * The rules follow the mode's last state (Minecraft 1.20, 2023 and 2024). What no source states is marked with "assumed".
  */
 final class Cookies extends Game {
     static final int TOP = 70;
     /** The tower is 5 x 5 x 6 blocks. */
     static final int SIDE = 5, TALL = 6, CELLS = SIDE * SIDE * TALL;
     private static final int POOL = 21, DEEP = 3; // the sunken middle
+    /** What Quick Spawn leaves of the waiting time of machines and cookie blocks. */
+    static final double[] QUICK = {1, .8, .7};
     static final Material COOKIE_BLOCK = BRICKS; // what GommeHD uses too; its resource pack draws a cookie on it
     static final NamespacedKey KEY = new NamespacedKey("minigames", "cookies");
     private static final BedWars.C[] COLORS = {BedWars.C.YELLOW, BedWars.C.RED, BedWars.C.GREEN, BedWars.C.AQUA, BedWars.C.BLUE, BedWars.C.PINK, BedWars.C.WHITE, BedWars.C.GRAY};
@@ -39,7 +41,7 @@ final class Cookies extends Game {
         MITTE(false, "Ab zur Mitte", 10, "Hole mindestens einen Cookie aus der Mitte"), BANKIER(false, "Bankier", 30, "Zahle Cookies beim Bankier ein"),
         BAU(true, "Beginne den Bau", 15, "Gib Ollis Papa Cookies"), INDUSTRIE(true, "Industrialisierung", 30, "Kaufe und platziere eine Maschine"),
         UPGRADE(true, "Upgrade", 50, "Kaufe ein Upgrade"), SCHWERTKAMPF(false, "Schwertkampf", 5, "Kaufe ein Schwert"),
-        MOERDERISCH(false, "Mörderisch", 10, "Töte einen Gegner"), SPAWNER(false, "Cookiespawner", 30, "Platziere 3 Cookie-Blöcke"),
+        MOERDERISCH(false, "Mörderisch", 10, "Töte einen Gegner"), SPAWNER(false, "Cookie-Spawner", 30, "Platziere 3 Cookie-Blöcke"),
         FARMER(false, "Cookie-Farmer", 25, "Zerstöre 20 Cookie-Blöcke"), MARATHON(false, "Marathonläufer", 30, "Laufe 100 Blöcke");
         final boolean team; final String name, text; final int reward;
         Goal(boolean team, String name, int reward, String text) { this.team = team; this.name = name; this.reward = reward; this.text = text; }
@@ -48,12 +50,12 @@ final class Cookies extends Game {
     static final class Team {
         final int idx; final BedWars.C c; final String name;
         int x, z, fx, fz; // centre of the base, and the way out of the map from there
-        int bank, olli, built, buildIn, alarmAt = -99; boolean gone;
+        int bank, olli, built, buildIn, alarmAt = -99, bought; boolean gone, hurt;
         final boolean[] cell = new boolean[CELLS];
         final Map<Up, Integer> ups = new EnumMap<>(Up.class);
         final Set<Goal> goals = EnumSet.noneOf(Goal.class);
         final List<CookieMachine> machines = new ArrayList<>();
-        Villager son;
+        Villager son; TextDisplay plate;
         Team(int i) { idx = i; c = COLORS[i]; name = NAMES[i]; }
         int up(Up u) { return ups.getOrDefault(u, 0); }
         int percent() { return built * 100 / CELLS; }
@@ -62,7 +64,16 @@ final class Cookies extends Game {
     /** A cookie block a player has put down; it grows back after being mined. */
     private static final class Spawner { final Team t; final BlockData ground; int back; Spawner(Team t, BlockData ground) { this.t = t; this.ground = ground; } }
 
+    /** What a player has done in this match, for the statistics at the end and the achievements. */
+    private static final class Round { int got, middle, rain, breaker, tnt, fed, machines, deaths, bath; final Set<String> items = new HashSet<>(); }
+    /** Cookies somebody lost by dying. */
+    private static final class Loot { final Player from, by; int taken; Loot(Player from, Player by) { this.from = from; this.by = by; } }
+
     final List<Team> teams = new ArrayList<>();
+    private final Map<Player, Round> rounds = new HashMap<>();
+    private final Map<UUID, Loot> loot = new HashMap<>();
+    private boolean blood;
+    private long startedAt;
     private final Map<Player, Integer> account = new HashMap<>(), placedCount = new HashMap<>(), minedCount = new HashMap<>(), jumpAt = new HashMap<>(), channelEnd = new HashMap<>();
     private final Map<Player, Double> walked = new HashMap<>();
     private final Map<Player, Set<Goal>> goals = new HashMap<>();
@@ -73,7 +84,7 @@ final class Cookies extends Game {
     private final List<int[]> gold = new ArrayList<>();
     private final CookieShop shop = new CookieShop(this);
     private final int ringR, perBlock;
-    private int ticks, eventAt = 180 + RND.nextInt(120);
+    private int ticks, eventAt = 180 + RND.nextInt(60);
 
     Cookies(GameType t) {
         super(t);
@@ -105,7 +116,7 @@ final class Cookies extends Game {
         return i;
     }
     private static String id(ItemStack i) { return i == null || !i.hasItemMeta() ? "" : i.getItemMeta().getPersistentDataContainer().getOrDefault(KEY, PersistentDataType.STRING, ""); }
-    private static ItemStack cookieBlock() { return named(COOKIE_BLOCK, "block", "<gold>Cookie-Block"); }
+    static ItemStack cookieBlock() { return named(COOKIE_BLOCK, "block", "<gold>Cookie-Block"); }
 
     // ---- map ----
     /** Base position: a blocks out of the map and s sideways. The hut is at negative s, the tower at positive s. */
@@ -256,14 +267,17 @@ final class Cookies extends Game {
     // ---- start ----
     @Override void onStart() {
         fillTeams(teams.size());
+        startedAt = System.currentTimeMillis();
         for (Team t : teams) {
-            npc(Villager.class, spot(t, 7, -9, TOP + 1), "Bankier", "Bei mir kannst du deine Konten verwalten", "bank", t);
-            npc(Witch.class, spot(t, 7, -3, TOP + 1), "Hexe", "Bei mir kannst du Upgrades für dein Team kaufen", "hexe", t);
-            npc(Villager.class, spot(t, 9, -6, TOP + 1), "Dorfbewohner", "Bei mir kannst du Items und Maschinen kaufen", "items", t);
-            npc(Villager.class, spot(t, 0, 4, TOP + 1), "Ollis Papa", "Gib mir Cookies damit Olli den Turm weiterbaut", "papa", t);
+            npc(Villager.class, spot(t, 7, -9, TOP + 1), "Bankier", "Cookies aufs Teamkonto einzahlen", "bank", t);
+            npc(Witch.class, spot(t, 7, -3, TOP + 1), "Upgrades", "Für dein Team, Olli und Maschinen", "hexe", t);
+            npc(Villager.class, spot(t, 9, -6, TOP + 1), "Händler", "Maschinen, Items, Tools", "items", t);
+            npc(Villager.class, spot(t, 0, 4, TOP + 1), "Ollis Papa", "Gib mir Cookies, damit Olli den Turm weiterbaut", "papa", t);
             t.son = npc(Villager.class, spot(t, 0, 7, TOP + 1), "Olli", null, "olli", t);
             t.son.setBaby(); t.son.setAgeLock(true);
             t.gone = size(t) == 0;
+            at(off(t, 0, 10)[0], TOP + 1, off(t, 0, 10)[1]).getBlock().setType(LIGHT_WEIGHTED_PRESSURE_PLATE, false);
+            t.plate = w.spawn(spot(t, 0, 10, TOP + 2.6), TextDisplay.class, d -> { d.setBillboard(Display.Billboard.CENTER); d.text(t("<gold>Teleporter</gold>\n<red>Noch nicht freigeschaltet")); });
         }
         for (Player p : players) {
             account.put(p, 0);
@@ -304,21 +318,42 @@ final class Cookies extends Game {
     private void effects(Player p) { int l = team(p).up(Up.SCHNELLIGKEIT); if (l > 0) p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, l - 1, false, false)); }
 
     void upgraded(Team t, Up u, int level) {
-        tell(t, "<gray>Dein Team hat das Upgrade <blue>" + u.label(level) + "</blue> freigeschaltet.");
+        tell(t, "<green>Dein Team hat das Upgrade <blue>" + u.label(level) + "</blue> freigeschaltet");
         for (Player p : mates(t)) switch (u) {
             case EFFIZIENZ -> { for (ItemStack i : p.getInventory().getContents()) if (i != null && i.getType() == IRON_PICKAXE) ench(i, Enchantment.EFFICIENCY, level); }
             case RUESTUNG -> armor(p);
             case SCHNELLIGKEIT -> effects(p);
             default -> {}
         }
-        if (u == Up.TELEPORT) at(off(t, 0, 10)[0], TOP + 1, off(t, 0, 10)[1]).getBlock().setType(LIGHT_WEIGHTED_PRESSURE_PLATE, false);
+        if (u == Up.TELEPORT) t.plate.text(t("<gold>Teleporter</gold>\n<green>Bereit"));
+        if (Arrays.stream(Up.values()).allMatch(x -> t.up(x) == x.price.length)) mates(t).forEach(Feats.C_UPGRADES::reach);
+        if (List.of(Up.HEILUNG, Up.STAERKE, Up.LANGSAMKEIT, Up.SCHWAECHE).stream().allMatch(x -> t.up(x) > 0)) mates(t).forEach(Feats.C_ALCHEMIST::reach);
         Player any = mates(t).stream().findFirst().orElse(null);
         if (any != null) progress(any, Goal.UPGRADE);
     }
 
     // ---- accounts ----
     int account(Player p) { return account.getOrDefault(p, 0); }
-    void earn(Player p, int n) { account.merge(p, n, Integer::sum); }
+    private Round round(Player p) { return rounds.computeIfAbsent(p, k -> new Round()); }
+    void earn(Player p, int n) {
+        account.merge(p, n, Integer::sum);
+        if ((round(p).got += n) >= 1000) Feats.C_RUSH.reach(p);
+        Feats.C_FARMER.add(p, n);
+    }
+    void fed(Player p, int n) {
+        if ((round(p).fed += n) >= 1000) Feats.C_GENEROUS.reach(p);
+        Feats.C_WORKER.add(p, n);
+    }
+    void bought(Player p, String what) {
+        if (Arrays.stream(CookieMachine.Kind.values()).anyMatch(k -> k.name.equals(what))) {
+            if (what.equals(CookieMachine.Kind.SCHREIN.name)) Feats.C_SHRINE.reach(p);
+            if (++team(p).bought >= 10) mates(team(p)).forEach(Feats.C_BUSINESS::reach);
+            return;
+        }
+        if (what.equals("Eisenschwert")) Feats.C_SWORD.reach(p);
+        round(p).items.add(what);
+        if (round(p).items.size() == 15) Feats.C_EVERYTHING.reach(p); // everything the trader sells except the machines, assumed
+    }
     void deposit(Player p, int n) {
         n = Math.min(n, account(p));
         if (n <= 0) { tell(p, "<red>Du hast nicht genug Cookies."); return; }
@@ -343,15 +378,17 @@ final class Cookies extends Game {
     void progress(Player p, Goal q) {
         Team t = team(p);
         if (!(q.team ? t.goals : goals.get(p)).add(q)) return;
-        if (q.team) { t.bank += q.reward; tell(t, "<gray>Dein Team hat den Fortschritt <white>" + q.name + "</white> erzielt. <gold>+" + q.reward + " Cookies"); }
-        else { earn(p, q.reward); tell(p, "<gray>Du hast den Fortschritt <white>" + q.name + "</white> erzielt. <gold>+" + q.reward + " Cookies"); }
+        if (q.team) { t.bank += q.reward; tell(t, "<gray>Dein Team hat den Fortschritt <white>„" + q.name + "“</white> erzielt. <gold>+" + q.reward + " Cookies"); }
+        else { earn(p, q.reward); tell(p, "<gray>Du hast den Fortschritt <white>„" + q.name + "“</white> erzielt. <gold>+" + q.reward + " Cookies"); }
         sound(p, Sound.ENTITY_PLAYER_LEVELUP, 1.2f);
     }
     /** Drops n cookies one by one, so they do not count until somebody walks over them. */
-    static void cookies(Location l, int n) {
+    static void cookies(Location l, int n) { cookies(l, n, null); }
+    private static void cookies(Location l, int n, String tag) {
         for (int i = 0; i < n; i++) {
             Item c = l.getWorld().dropItem(l, of(COOKIE));
             c.setCanPlayerPickup(false); c.setCanMobPickup(false);
+            if (tag != null) c.addScoreboardTag(tag);
             c.setVelocity(new Vector((RND.nextDouble() - .5) * .16, .2, (RND.nextDouble() - .5) * .16));
         }
     }
@@ -362,10 +399,15 @@ final class Cookies extends Game {
         if (ticks % 2 != 0) return;
         for (Player p : alive) for (Item i : w.getNearbyEntitiesByType(Item.class, p.getLocation().add(0, .8, 0), 1.4, 1.3, 1.4)) {
             if (i.getItemStack().getType() != COOKIE || i.getTicksLived() < 6) continue;
-            earn(p, i.getItemStack().getAmount());
+            int n = i.getItemStack().getAmount();
+            Loot from = loot.remove(i.getUniqueId());
+            if (from != null && from.from == p) account.merge(p, n, Integer::sum); else earn(p, n);
+            if (from != null && from.by == p && (from.taken += n) >= 200) Feats.C_THIEF.reach(p);
+            boolean rain = i.getScoreboardTags().contains("rain");
+            if (rain && (round(p).rain += n) > 700) Feats.C_RAIN.reach(p);
             p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, .4f, 1.6f);
             i.remove();
-            if (Math.hypot(i.getX() - ox, i.getZ()) < POOL) progress(p, Goal.MITTE);
+            if (Math.hypot(i.getX() - ox, i.getZ()) < POOL) { progress(p, Goal.MITTE); if (!rain && (round(p).middle += n) >= 50) Feats.C_MIDDLE.reach(p); }
         }
         for (Team t : teams) {
             boolean slow = size(t) == 0;
@@ -379,14 +421,14 @@ final class Cookies extends Game {
             for (Player p : alive) { p.sendActionBar(t("<" + team(p).c.text + ">Team " + team(p).name)); around(p); }
         }
     }
-    /** Olli lays about one block every two seconds, as long as he has cookies left. */
+    /** Olli lays a block every 1.4 seconds as long as he has cookies left; in a recording of May 2024 he filled half a percent of the tower a second. */
     private void olli(Team t) {
         if (t.olli < perBlock || (t.buildIn -= 2) > 0 || t.gone) return;
         int i = 0;
         while (i < CELLS && t.cell[i]) i++;
         if (i == CELLS) return;
         if (RND.nextInt(10) >= t.up(Up.SPARSAMKEIT)) t.olli -= perBlock;
-        t.buildIn = (int) (40 / (1 + .1 * t.up(Up.TEMPO)));
+        t.buildIn = (int) (28 / (1 + .1 * t.up(Up.TEMPO)));
         t.cell[i] = true;
         t.built++;
         Block b = cellBlock(t, i);
@@ -400,7 +442,23 @@ final class Cookies extends Game {
         super.win(winners);
         if (over || winners.isEmpty()) return;
         Team t = team(winners.iterator().next());
-        for (Player p : players) title(p, "<" + t.c.text + ">Team " + t.name, "<gray>hat das Spiel gewonnen", 4000);
+        for (Player p : players) title(p, "<" + t.c.text + ">Team " + t.name, "<gray>hat die Runde gewonnen", 4000);
+        long ms = System.currentTimeMillis() - startedAt;
+        for (Player p : players) {
+            Round r = round(p);
+            boolean won = team.get(p) == t.idx;
+            for (String s : List.of("Kills: <yellow>" + kills.getOrDefault(p, 0), "Cookies: <yellow>" + String.format(Locale.GERMANY, "%,d", r.got), "Platzierte Maschinen: <yellow>" + r.machines, "",
+                    "Gewonnen: " + (won ? "<green>✔" : "<red>✘"), "Dauer: <yellow>" + String.format("%d:%02d:%02d.%03d", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000))) msg(p, "<gray>" + s);
+            if (!won) continue;
+            Feats.C_WINS.add(p, 1);
+            if (teams.stream().anyMatch(o -> o != t && o.percent() >= 99)) Feats.C_CLOSE.reach(p);
+            if (r.deaths == 0) Feats.C_DEATHLESS.reach(p);
+            if (time <= 10 * 60) Feats.C_FAST.reach(p);
+            if (t.up(Up.TEMPO) == 0) Feats.C_CALM.reach(p);
+            if (account(p) >= 3000) Feats.C_MISER.reach(p);
+            if (t.machines.isEmpty()) Feats.C_MANUAL.reach(p);
+            if (!t.hurt) Feats.C_UNTOUCHED.reach(p);
+        }
     }
     /** Upgrades that work on whoever is close: base effects, the guard, tower protection and machine security. Runs twice a second. */
     private void around(Player p) {
@@ -416,7 +474,7 @@ final class Cookies extends Game {
                 if (t.up(Up.WAECHTER) > 1) { fx(p, PotionEffectType.GLOWING, 0); p.removePotionEffect(PotionEffectType.INVISIBILITY); }
                 if (t.up(Up.WAECHTER) > 0 && time - t.alarmAt > 10) {
                     t.alarmAt = time;
-                    tell(t, "<red>Ein Gegner ist in deinem Turmbereich!");
+                    tell(t, "<red>In der Nähe deines Turms befinden sich Gegner!");
                     mates(t).forEach(o -> sound(o, Sound.BLOCK_NOTE_BLOCK_BELL, .7f));
                 }
             }
@@ -425,7 +483,14 @@ final class Cookies extends Game {
     }
     private static void fx(Player p, PotionEffectType e, int level) { p.addPotionEffect(new PotionEffect(e, 30, level, false, false)); }
 
+    @Override void chat(Player p, String text) { if (state == State.ENDING && text.strip().equalsIgnoreCase("gg")) Feats.C_GG.reach(p); }
     @Override void onSecond() {
+        for (Player p : alive) {
+            Block b = p.getLocation().getBlock();
+            boolean well = b.getType() == WATER && teams.stream().anyMatch(t -> t.machines.stream().anyMatch(m -> m.kind == CookieMachine.Kind.BRUNNEN && m.covers(b)));
+            round(p).bath = well ? round(p).bath + 1 : 0;
+            if (round(p).bath == 15) Feats.C_BATH.reach(p);
+        }
         for (Player p : List.copyOf(channel.keySet())) { // Teleporter: three seconds without moving
             if (!alive.contains(p)) { channel.remove(p); continue; }
             if (time < channelEnd.get(p)) continue;
@@ -434,31 +499,34 @@ final class Cookies extends Game {
             sound(p, Sound.ENTITY_ENDERMAN_TELEPORT, 1);
         }
         for (Team t : teams) if (t.up(Up.SICHERHEIT) > 0) t.machines.forEach(CookieMachine::warn);
-        if (time >= eventAt) { eventAt = time + 240 + RND.nextInt(180); if (RND.nextBoolean()) rain(); else crate(); }
+        if (time >= eventAt) { eventAt = time + 110 + RND.nextInt(130); if (RND.nextInt(5) > 0) rain(); else crate(); } // all five events in recordings of 2024 were rain, two to four minutes apart
         if (time >= type.opt("maxMinutes") * 60) { tellAll("<yellow>Die Zeit ist abgelaufen. Unentschieden!"); win(List.of()); }
     }
     private void rain() {
-        tellAll("<gold><bold>Cookie-Regen! <yellow>In der Mitte regnet es Cookies.");
-        for (int i = 0; i < 60; i++) later(5 * i, () -> {
+        tellAll("<green>Ein Keksregen ist irgendwo aufgetaucht! Holt sie euch alle!");
+        Location l = clearing();
+        for (int i = 0; i < 150; i++) later(3 * i, () -> { // the amount is assumed; there was an achievement for more than 700 in a round
             if (state != State.RUNNING) return;
-            double a = RND.nextDouble() * 2 * Math.PI, r = 7 + RND.nextDouble() * 12;
-            cookies(at(r * Math.cos(a) + .5, TOP + 6, r * Math.sin(a) + .5), 1);
+            double a = RND.nextDouble() * 2 * Math.PI, r = RND.nextDouble() * 4;
+            cookies(l.clone().add(r * Math.cos(a), 7, r * Math.sin(a)), 1, "rain");
         });
+    }
+    /** A random place outside the bases with nothing above it. */
+    private Location clearing() {
+        for (int i = 0; i < 200; i++) {
+            double a = RND.nextDouble() * 2 * Math.PI, r = POOL + 4 + RND.nextDouble() * (ringR - POOL - 4);
+            int x = (int) (r * Math.cos(a)), z = (int) (r * Math.sin(a));
+            if (near(x, z)) continue;
+            Location c = at(x + .5, TOP + 1, z + .5);
+            if (c.getBlock().isPassable() && c.clone().add(0, 8, 0).getBlock().isEmpty() && w.getHighestBlockYAt(c) <= TOP + 1) return c;
+        }
+        return at(.5, TOP - DEEP + 1, 11.5);
     }
     /** A crate falls from the sky somewhere outside the bases: 100-150 cookies for single players, 150-250 for pairs, 150-350 for bigger teams. */
     private void crate() {
         int[] n = switch (type.opt("teamSize")) { case 1 -> new int[]{100, 150}; case 2 -> new int[]{150, 250}; default -> new int[]{150, 350}; };
         int amount = n[0] + RND.nextInt(n[1] - n[0] + 1);
-        Location l = null;
-        for (int i = 0; i < 200 && l == null; i++) {
-            double a = RND.nextDouble() * 2 * Math.PI, r = POOL + 4 + RND.nextDouble() * (ringR - POOL - 4);
-            int x = (int) (r * Math.cos(a)), z = (int) (r * Math.sin(a));
-            if (near(x, z)) continue;
-            Location c = at(x + .5, TOP + 1, z + .5);
-            if (c.getBlock().isPassable() && c.clone().add(0, 8, 0).getBlock().isEmpty() && w.getHighestBlockYAt(c) <= TOP + 1) l = c;
-        }
-        if (l == null) l = at(.5, TOP - DEEP + 1, 11.5);
-        Location to = l;
+        Location to = clearing();
         tellAll("<gold><bold>Lieferung! <yellow>Irgendwo auf der Map landet eine Kiste voller Cookies.");
         w.spawn(to, Firework.class, f -> { var m = f.getFireworkMeta(); m.addEffect(FireworkEffect.builder().withColor(Color.WHITE).with(FireworkEffect.Type.BALL_LARGE).build()); m.setPower(1); f.setFireworkMeta(m); });
         BlockDisplay box = w.spawn(to.clone().add(-.5, 30, -.5), BlockDisplay.class, d -> { d.setBlock(BARREL.createBlockData()); d.setTeleportDuration(59); });
@@ -494,13 +562,14 @@ final class Cookies extends Game {
         for (Team t : teams) if (atTower(t, b.getLocation())) for (int i = 0; i < CELLS; i++) if (t.cell[i] && cellBlock(t, i).equals(b)) {
             if (t == mine) { tell(p, "<red>Du kannst deinen eigenen Turm nicht abbauen."); return false; }
             crumble(t, i);
+            t.hurt = true;
             if (mined(p)) progress(p, Goal.FARMER);
             return false;
         }
         Spawner s = spawners.get(b);
         if (s != null) {
             if (s.back > 0) return false;
-            s.back = ticks + (int) (300 * (1 - new double[]{0, .2, .3}[s.t.up(Up.QUICKSPAWN)])); // 15 seconds, assumed
+            s.back = ticks + (int) (300 * QUICK[s.t.up(Up.QUICKSPAWN)]); // 15 seconds, assumed
             b.setType(AIR, false);
             Location l = b.getLocation().add(.5, .3, .5);
             cookies(l, 1);
@@ -536,7 +605,7 @@ final class Cookies extends Game {
     @Override void placedBlock(Player p, Block b) {
         Team t = team(p);
         switch (b.getType()) {
-            case TNT -> { later(1, () -> b.setType(AIR)); w.spawn(b.getLocation().add(.5, 0, .5), TNTPrimed.class, x -> { x.setSource(p); x.setFuseTicks(60); }); return; }
+            case TNT -> { if (++round(p).tnt == 10) Feats.C_TNT.reach(p); later(1, () -> b.setType(AIR)); w.spawn(b.getLocation().add(.5, 0, .5), TNTPrimed.class, x -> { x.setSource(p); x.setFuseTicks(60); }); return; }
             case BRICKS -> {
                 Block ground = b.getRelative(BlockFace.DOWN);
                 spawners.put(b, new Spawner(t, ground.getBlockData()));
@@ -553,7 +622,7 @@ final class Cookies extends Game {
     }
     /** TNT breaks towers, fences and sandstone. */
     @Override void explode(List<Block> blocks) {
-        for (Team t : teams) for (int i = 0; i < CELLS; i++) if (t.cell[i] && blocks.contains(cellBlock(t, i))) crumble(t, i);
+        for (Team t : teams) for (int i = 0; i < CELLS; i++) if (t.cell[i] && blocks.contains(cellBlock(t, i))) { crumble(t, i); t.hurt = true; }
         blocks.removeIf(b -> !placed.contains(b));
         blocks.forEach(b -> { placed.remove(b); traps.remove(b); mines.remove(b); clouds.remove(b); });
     }
@@ -577,6 +646,9 @@ final class Cookies extends Game {
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 2; y >= 1; y--) if (!ground.getRelative(x, y, z).getType().isAir()) ground.getRelative(x, y, z).setType(AIR, false);
         t.machines.add(new CookieMachine(k, t, ground, p.getFacing()));
         progress(p, Goal.INDUSTRIE);
+        round(p).machines++;
+        Feats.C_MACHINES.add(p, 1);
+        if (k == CookieMachine.Kind.BAUM && t.machines.stream().filter(m -> m.kind == k).count() == k.max) Feats.C_TREES.reach(p);
     }
 
     // ---- items and villagers ----
@@ -618,6 +690,7 @@ final class Cookies extends Game {
             w.playSound(b.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, .5f, 1.6f);
             if (RND.nextInt(4) == 0) cookies(b.getLocation().add(.5, .3, .5), 3);
             i.subtract();
+            if (++round(p).breaker == 30) Feats.C_BREAKER.reach(p);
             return;
         }
         if (!e.getAction().isRightClick()) return;
@@ -640,7 +713,7 @@ final class Cookies extends Game {
         double d = Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ());
         if (d == 0) return;
         if (channel.containsKey(p) && channel.get(p).distanceSquared(b) > .1) { channel.remove(p); tell(p, "<red>Teleport abgebrochen."); }
-        if (d < 2 && walked.merge(p, d, Double::sum) >= 100) progress(p, Goal.MARATHON);
+        if (d < 2) { double far = walked.merge(p, d, Double::sum); if (far >= 100) progress(p, Goal.MARATHON); if (far > 2000 && far - d <= 2000) Feats.C_MARATHON.reach(p); }
         Block at = b.getBlock();
         Team t = team(p), trap = traps.get(at), mine = mines.get(at);
         if (trap != null && trap != t) {
@@ -654,7 +727,8 @@ final class Cookies extends Game {
             w.createExplosion(at.getLocation().add(.5, .2, .5), 2.2f, false, false);
         }
         int level = t.up(Up.TELEPORT);
-        if (level > 0 && at.getType() == LIGHT_WEIGHTED_PRESSURE_PLATE && Arrays.equals(local(t, at.getLocation()), new int[]{0, 10})) {
+        if (at.getType() == LIGHT_WEIGHTED_PRESSURE_PLATE && Arrays.equals(local(t, at.getLocation()), new int[]{0, 10})) {
+            if (level == 0) { if (!a.getBlock().equals(at)) tell(p, "<red>Das Upgrade für den Teleporter wurde noch nicht freigeschaltet"); return; }
             int ready = jumpAt.getOrDefault(p, 0);
             if (time < ready) { p.sendActionBar(t("<red>Noch " + (ready - time) + " Sekunden")); return; }
             jumpAt.put(p, time + new int[]{30, 20, 10}[level - 1]);
@@ -665,9 +739,10 @@ final class Cookies extends Game {
     // ---- fighting ----
     @Override boolean damage(Player v, Player a, EntityDamageEvent e) {
         if (a != null && a != v && team(a).up(Up.STAERKE) > 0 && inBase(team(a), a.getLocation())) e.setDamage(e.getDamage() * 1.5);
+        if (a != null && a != v && e.getDamageSource().getDirectEntity() instanceof AbstractArrow && a.getLocation().distance(v.getLocation()) >= 30) Feats.C_SNIPER.reach(a);
         return true;
     }
-    /** About half of the own account is dropped (assumed: exactly half), then the player is back in the base at once. */
+    /** Half of the own account is dropped, as three recordings show; then the player is back in the base at once. */
     @Override void death(Player p, Player killer) {
         creditKill(p, killer);
         boolean by = killer != null && killer != p;
@@ -675,11 +750,11 @@ final class Cookies extends Game {
         tell(p, by ? "<red>Du wurdest von " + name(killer) + " <red>getötet" : "<red>Du bist gestorben");
         int lost = account(p) / 2;
         account.merge(p, -lost, Integer::sum);
-        if (by) progress(killer, Goal.MOERDERISCH);
+        round(p).deaths++;
+        if (by) { progress(killer, Goal.MOERDERISCH); if (!blood) { blood = true; Feats.C_FIRST_BLOOD.reach(killer); } }
         if (lost > 0 && p.getY() > TOP - DEEP) {
-            Item i = w.dropItem(p.getLocation().add(0, .5, 0), of(COOKIE, Math.min(lost, 64)));
-            i.setCanPlayerPickup(false); i.setCanMobPickup(false);
-            for (int left = lost - 64; left > 0; left -= 64) { Item k = w.dropItem(p.getLocation().add(0, .5, 0), of(COOKIE, Math.min(left, 64))); k.setCanPlayerPickup(false); k.setCanMobPickup(false); }
+            Loot from = new Loot(p, by ? killer : null);
+            for (int left = lost; left > 0; left -= 64) { Item k = w.dropItem(p.getLocation().add(0, .5, 0), of(COOKIE, Math.min(left, 64))); k.setCanPlayerPickup(false); k.setCanMobPickup(false); loot.put(k.getUniqueId(), from); }
         }
         channel.remove(p);
         Team t = team(p);

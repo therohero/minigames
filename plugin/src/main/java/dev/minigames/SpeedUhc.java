@@ -21,7 +21,7 @@ import static org.bukkit.Material.*;
  * Phases, times, border and texts were read off recordings of that version, the rules come from GommeHD's announcements. "Assumed" marks what no source states.
  */
 final class SpeedUhc extends Game {
-    private static final int SKY = 300, ROOM = 8, CAGE = 3, FARM_BORDER = 450, FIGHT_BORDER = 225, LAST_BORDER = 40, FLOOR = 100, GRAVE_SECONDS = 45, NO_FALL_SECONDS = 30;
+    private static final int SKY = 300, ROOM = 8, CAGE = 3, FARM_BORDER = 450, FIGHT_BORDER = 225, LAST_BORDER = 40, FLOOR = 100, GRAVE_SECONDS = 45, NO_FALL_SECONDS = 60;
     private static final String PREFIX = "<gray>[<green>SpeedUHC<gray>] ";
     private static final NamespacedKey HEAD = new NamespacedKey("minigames", "golden_head");
     private static final NamedTextColor[] COLORS = {NamedTextColor.RED, NamedTextColor.BLUE, NamedTextColor.GREEN, NamedTextColor.YELLOW, NamedTextColor.AQUA, NamedTextColor.LIGHT_PURPLE, NamedTextColor.GOLD, NamedTextColor.WHITE};
@@ -55,13 +55,16 @@ final class SpeedUhc extends Game {
     private final Map<Integer, Inventory> packs = new HashMap<>();
     private final Set<Chunk> loaded = new HashSet<>();
     private final List<Location> cages = new ArrayList<>();
+    private final Map<Player, Integer> built = new HashMap<>(), won = new HashMap<>();
+    private final Map<Player, Set<String>> biomes = new HashMap<>();
+    private final Map<Player, Location> walkedFrom = new HashMap<>();
     private final World home = Main.get().uhcWorld;
     private final int size, arenaRadius;
     private Scenario scenario = Scenario.NONE;
     private Phase phase = Phase.CAGE;
     private int left, length, held, homeSlot, arenaSlot = -1;
     private double rate;
-    private boolean closed, arenaReady, dug;
+    private boolean closed, arenaReady, dug, mined, blood, died;
 
     SpeedUhc(GameType t) {
         super(t, Main.get().uhcWorld);
@@ -163,6 +166,7 @@ final class SpeedUhc extends Game {
 
     @Override void onStart() {
         scenario = count();
+        for (Player p : players) { Feats.U_ROUNDS.add(p, 1); Feats.U_ROUNDS2.add(p, 1); }
         if (hasTeams()) fillTeams(Math.max(2, (players.size() + size - 1) / size), size); // full teams, not many lonely players
          else { int i = 0; for (Player p : players) team.put(p, i++); }
         if (Main.get().games.games.stream().noneMatch(g -> g != this && g instanceof SpeedUhc && g.state == State.RUNNING)) { home.setTime(1000); home.setStorm(false); }
@@ -206,6 +210,7 @@ final class SpeedUhc extends Game {
 
     @Override void onSecond() {
         for (Grave g : List.copyOf(graves.values())) if (time >= g.until) remove(g);
+        if (!caged()) for (Player p : alive) feats(p);
         left--;
         if (left > 0) { announce(); during(); return; }
         switch (phase) {
@@ -237,7 +242,7 @@ final class SpeedUhc extends Game {
     }
     private void during() {
         if (phase == Phase.FARM) {
-            if (length - left == NO_FALL_SECONDS) { fallDamage = true; info("<red>Fallschaden ist nun aktiviert!"); } // when exactly is assumed
+            if (length - left == NO_FALL_SECONDS) { fallDamage = true; info("<red>Fallschaden ist nun aktiviert!"); }
             if (left == 45) fightPlacesLoaded();
         } else if (phase == Phase.FIGHT && length - left > length / 15) shrink(LAST_BORDER, rate);
         for (Player p : alive) p.sendActionBar(U.t(hasTeams() ? "<red>Teaming mit anderen Teams ist verboten" : "<red>Teaming ist verboten"));
@@ -356,6 +361,7 @@ final class SpeedUhc extends Game {
     }
     @Override void death(Player p, Player killer) {
         creditKill(p, killer);
+        deathFeats(p, killer == p ? null : killer);
         info(killer == null || killer == p ? name(p) + " ist gestorben" : name(p) + " wurde von " + name(killer) + " getötet");
         info("<yellow>" + (alive.size() - 1) + "</yellow> verbleibende Spieler");
         bury(p);
@@ -419,16 +425,79 @@ final class SpeedUhc extends Game {
         U.later(1, () -> { if (alive.contains(p)) p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 180, 1)); });
     }
 
+    // ---- achievements, levels and points ----
+    private void feats(Player p) {
+        int armor = 0, magic = 0;
+        for (ItemStack i : p.getInventory().getArmorContents()) if (i != null) { if (i.getType().name().startsWith("DIAMOND_")) armor++; if (!i.getEnchantments().isEmpty()) magic++; }
+        if (armor == 4) Feats.U_DIAMOND.reach(p);
+        if (magic == 4) Feats.U_ENCHANTER.reach(p);
+        for (ItemStack i : p.getInventory().getContents()) if (i != null && Tag.ITEMS_SWORDS.isTagged(i.getType()) && i.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.SHARPNESS) >= 5) Feats.U_SHARP.reach(p);
+        Location l = p.getLocation(), from = walkedFrom.put(p, l);
+        if (from != null && from.getWorld() == l.getWorld()) { int d = (int) Math.round(Math.hypot(l.getX() - from.getX(), l.getZ() - from.getZ())); if (d < 40) Feats.U_WALK.add(p, d); } // further is a teleport
+        Set<String> seen = biomes.computeIfAbsent(p, k -> new HashSet<>());
+        if (w == home && seen.add(l.getBlock().getBiome().getKey().getKey()) && seen.size() == 7) Feats.U_BIOMES.reach(p);
+    }
+    private void deathFeats(Player p, Player killer) {
+        if (!died) { died = true; Feats.U_FIRST_DEATH.reach(p); }
+        EntityDamageEvent last = fatal;
+        if (last != null && last.getCause() == EntityDamageEvent.DamageCause.FALL) { Feats.U_CREATIVE.reach(p); Feats.U_FALL.reach(p); }
+        if (killer == null) {
+            Entity by = last == null ? null : last.getDamageSource().getCausingEntity();
+            if (by == null || by == p) Feats.U_SUICIDE.reach(p); // assumed: any death that no opponent and no mob is to blame for
+            return;
+        }
+        if (!blood) { blood = true; Feats.U_FIRST_BLOOD.reach(killer); }
+        if (kills.getOrDefault(killer, 0) == 5) Feats.U_FIVE.reach(killer);
+        Feats.U_KILLS.add(killer, 1);
+        if (hasTeams()) for (Player o : players) if (sameTeam(o, killer)) Feats.U_TEAM.add(o, 1);
+        Entity with = last == null ? null : last.getDamageSource().getDirectEntity();
+        if (with instanceof TNTPrimed) Feats.U_BOOM.reach(killer);
+        if (with instanceof AbstractArrow a) {
+            if (killer.getWorld() == p.getWorld() && killer.getLocation().distance(p.getLocation()) >= 30) Feats.U_SNIPER.add(killer, 1);
+            if (a.getWeapon() != null && a.getWeapon().getType() == CROSSBOW) Feats.U_CROSSBOW.add(killer, 1);
+        }
+        won.merge(killer, Feats.steal(killer, p), Integer::sum);
+        Feats.xp(killer, Feats.Mode.SPEEDUHC, Feats.KILL_XP);
+    }
+    /** A win pays the points of the round once more, says GommeHD's own guide of 2017. */
+    @Override void win(Collection<Player> winners) {
+        boolean over = state == State.ENDING;
+        super.win(winners);
+        if (over) return;
+        for (Player p : players) Feats.xp(p, Feats.Mode.SPEEDUHC, Feats.ROUND_XP);
+        for (Player p : List.copyOf(winners)) {
+            Feats.xp(p, Feats.Mode.SPEEDUHC, Feats.WIN_XP);
+            int n = won.getOrDefault(p, 0);
+            if (n > 0) { Feats.setPoints(p, Feats.points(p.getUniqueId()) + n); tell(p, "<green>+" + n + " Punkte für den Sieg"); }
+            Feats.U_WINS.add(p, 1); Feats.U_WINS2.add(p, 1);
+            if (time <= 20 * 60) Feats.U_FAST.reach(p);
+        }
+    }
+    @Override void chat(Player p, String text) { if (state == State.ENDING && text.strip().equalsIgnoreCase("gg")) Feats.U_GG.reach(p); }
+    @Override void projectileHit(Player p, ProjectileHitEvent e) { if (e.getEntity() instanceof EnderPearl) Feats.U_PEARL.reach(p); }
+    @Override void clickInventory(Player p, InventoryInteractEvent e, Set<Integer> slots) {
+        if (!(e.getView() instanceof org.bukkit.inventory.view.AnvilView v) || !(e instanceof InventoryClickEvent) || !slots.contains(2)) return;
+        AnvilInventory a = v.getTopInventory();
+        if (a.getItem(1) != null && a.getItem(2) != null && !a.getItem(2).isEmpty() && p.getLevel() >= v.getRepairCost()) Feats.U_SMITH.reach(p);
+    }
+    /** Items whose recipe came with Minecraft 1.20. */
+    private static boolean of120(Material m) {
+        String n = m.name();
+        return n.contains("BAMBOO_") && !n.contains("SHOOT") || n.startsWith("CHERRY_") || n.endsWith("_HANGING_SIGN") || n.endsWith("_SMITHING_TEMPLATE") || m == CHISELED_BOOKSHELF || m == DECORATED_POT || m == BRUSH || m == CALIBRATED_SCULK_SENSOR;
+    }
+
     // ---- blocks ----
     @Override boolean breakOk(Player p, Block b) { return !caged() && !graves.containsKey(b) && (phase != Phase.DEATHMATCH || placed.contains(b)); }
     @Override boolean placeOk(Player p, Block b) { return !caged() && !graves.containsKey(b); }
     @Override void placedBlock(Player p, Block b) {
+        if (built.merge(p, 1, Integer::sum) == 200) Feats.U_BUILDER.reach(p);
         if (b.getType() != TNT) { placed.add(b); return; }
         b.setType(AIR); // TNT is lit as soon as it is placed
         w.spawn(b.getLocation().add(.5, 0, .5), TNTPrimed.class, t -> t.setSource(p));
     }
     /** Whole veins break at once until PvP is on; smelted and doubled drops stay for the whole match. */
     @Override void brokeBlock(Player p, Block b, BlockBreak e) {
+        if (!mined) { mined = true; Feats.U_BLOCK.reach(p); }
         if (!placed.remove(b) && UhcDrops.broke(p, b, !pvp, o -> !placed.contains(o) && !outside(o.getLocation().add(.5, 0, .5), 0))) e.noDrops();
     }
     @Override void explode(List<Block> blocks) {
@@ -473,6 +542,7 @@ final class SpeedUhc extends Game {
         else e.getInventory().setResult(UhcDrops.tool(r));
     }
     @Override void crafted(Player p, CraftItemEvent e) {
+        if (of120(e.getRecipe().getResult().getType())) Feats.U_FUTURE.addNew(p, e.getRecipe().getResult().getType().name());
         if (!UhcDrops.isSharpening(e.getRecipe())) return;
         if (p.getLevel() < 1) e.setCancelled(true); else p.setLevel(p.getLevel() - 1);
     }

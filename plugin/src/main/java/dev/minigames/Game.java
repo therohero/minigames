@@ -39,6 +39,8 @@ abstract class Game {
     private WorldBorder wb;
     private boolean solo;
     private int endIn;
+    /** The hit that is killing a player, while {@link #death} runs; null for falling out of the map and /kill. */
+    EntityDamageEvent fatal;
 
     // Rules, set by subclasses
     boolean frozenStart = false, dropsOnDeath = false, hunger = false, oldPvp = false, pvp = true, fallDamage = true, regen = true, itemDrops = true;
@@ -76,6 +78,7 @@ abstract class Game {
     void prepareCraft(Player p, PrepareItemCraftEvent e) {}
     void crafted(Player p, CraftItemEvent e) {}
     void consume(PlayerItemConsumeEvent e) {}
+    void chat(Player p, String text) {}
     boolean brewOk(BrewEvent e) { return true; }
     List<String> lines(Player p) { return List.of("<white>Alive: <green>" + alive.size(), "<white>Kills: <green>" + kills.getOrDefault(p, 0)); }
     /** The whole sidebar of a running match, or null for the usual clock followed by {@link #lines}. */

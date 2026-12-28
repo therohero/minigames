@@ -98,28 +98,36 @@ final class UhcWorld extends BlockPopulator {
         }
         Material stem = switch (k) { case CRIMSON -> CRIMSON_STEM; case WARPED -> WARPED_STEM; case SOUL -> BONE_BLOCK; case DELTA -> POLISHED_BASALT; case FORTRESS -> NETHER_BRICK_FENCE; default -> null; };
         if (stem != null) for (int[] o : new int[][]{{-1, 4}, {-2, -4}}) for (int y = -1; y <= 2; y++) w.getBlockAt(cx + o[0], cy + y, cz + o[1]).setType(stem, false);
-        for (int i = 0; i < 1 + U.RND.nextInt(2); i++) {
+        if (k == Kind.WASTES || k == Kind.DELTA) { // fire on the floor and a small basin of lava
+            w.getBlockAt(cx + 5, cy - 2, cz + 3).setType(LAVA, false);
+            for (int[] o : new int[][]{{5, -3}, {0, 5}, {-1, -5}}) { w.getBlockAt(cx + o[0], cy - 2, cz + o[1]).setType(NETHERRACK, false); w.getBlockAt(cx + o[0], cy - 1, cz + o[1]).setType(FIRE, false); }
+        }
+        for (int i = 0; i < 2; i++) { // two, as in the recording
             Block b = w.getBlockAt(cx - 4, cy - 1, cz - 1 + i * 2);
             b.setType(CHEST, false);
             Inventory inv = ((Chest) b.getState(false)).getBlockInventory();
             for (ItemStack s : loot()) { int slot; do slot = U.RND.nextInt(27); while (inv.getItem(slot) != null); inv.setItem(slot, s); }
         }
     }
-    /** One enchanted book or one splash potion, golden apples, bottles and sometimes netherite. Blazes were removed, so their rods have to come from here. */
+    /**
+     * Two chests in a recording of August 2023 held a golden apple, a gold ingot, 24 and 21 bottles, 11 and 15 slices of melon and a book each (Schutz II and I).
+     * The splash potion instead of the book and netherite were announced. Blazes were removed, so rods are assumed to come from here.
+     */
     static List<ItemStack> loot() {
         List<ItemStack> l = new ArrayList<>();
         if (U.RND.nextInt(3) > 0) {
-            Object[][] books = {{Enchantment.PROTECTION, 2}, {Enchantment.PROTECTION, 3}, {Enchantment.SHARPNESS, 1}, {Enchantment.SHARPNESS, 2}, {Enchantment.POWER, 2}, {Enchantment.PROJECTILE_PROTECTION, 2}, {Enchantment.FEATHER_FALLING, 3}, {Enchantment.UNBREAKING, 2}, {Enchantment.EFFICIENCY, 3}};
+            Object[][] books = {{Enchantment.PROTECTION, 1}, {Enchantment.PROTECTION, 1}, {Enchantment.PROTECTION, 2}, {Enchantment.PROTECTION, 2}, {Enchantment.SHARPNESS, 1}, {Enchantment.SHARPNESS, 2}, {Enchantment.POWER, 1}, {Enchantment.POWER, 2}, {Enchantment.PROJECTILE_PROTECTION, 2}, {Enchantment.FEATHER_FALLING, 2}, {Enchantment.UNBREAKING, 2}};
             Object[] pick = books[U.RND.nextInt(books.length)];
             ItemStack b = U.of(ENCHANTED_BOOK);
             b.editMeta(EnchantmentStorageMeta.class, m -> m.addStoredEnchant((Enchantment) pick[0], (Integer) pick[1], true));
             l.add(b);
         } else l.add(U.pot(SPLASH_POTION, List.of(PotionType.HEALING, PotionType.SWIFTNESS, PotionType.POISON, PotionType.SLOWNESS).get(U.RND.nextInt(4)), 1));
-        l.add(U.of(GOLDEN_APPLE, 1 + U.RND.nextInt(2)));
-        l.add(U.of(EXPERIENCE_BOTTLE, 2 + U.RND.nextInt(4)));
-        if (U.RND.nextInt(2) == 0) l.add(U.of(BLAZE_ROD, 1 + U.RND.nextInt(2)));
-        if (U.RND.nextInt(4) == 0) { l.add(U.of(NETHERITE_INGOT)); l.add(U.of(NETHERITE_UPGRADE_SMITHING_TEMPLATE)); } // the template did not exist before 1.20
-        if (U.RND.nextInt(3) == 0) l.add(U.of(OBSIDIAN, 2 + U.RND.nextInt(3)));
+        l.add(U.of(GOLDEN_APPLE));
+        l.add(U.of(GOLD_INGOT));
+        l.add(U.of(EXPERIENCE_BOTTLE, 18 + U.RND.nextInt(10)));
+        l.add(U.of(MELON_SLICE, 9 + U.RND.nextInt(8)));
+        if (U.RND.nextInt(3) == 0) l.add(U.of(BLAZE_ROD, 1 + U.RND.nextInt(2)));
+        if (U.RND.nextInt(6) == 0) { l.add(U.of(NETHERITE_INGOT)); l.add(U.of(NETHERITE_UPGRADE_SMITHING_TEMPLATE)); } // the template did not exist before 1.20
         return l;
     }
 }

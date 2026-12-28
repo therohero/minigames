@@ -27,9 +27,9 @@ final class CookieShop {
         SCHNELLIGKEIT(1, 3, SUGAR, "Schnelligkeit", new int[]{150, 350}, "Dein Team erhält den Effekt <blue>Schnelligkeit I</blue>.", "Dein Team erhält den Effekt <blue>Schnelligkeit II</blue>."),
         RUESTUNG(1, 4, LEATHER_CHESTPLATE, "Rüstung", new int[]{150}, "Dein Team erhält eine komplette Lederrüstung"),
         WAECHTER(1, 5, NOTE_BLOCK, "Wächter", new int[]{150, 250}, "Dein Team wird benachrichtigt, wenn ein Gegner im Turmbereich ist.", "Gegner im Turmbereich leuchten und sind nicht mehr unsichtbar."),
-        AUGE(1, 6, ENDER_EYE, "Auge", new int[]{350}, "Zeigt dir den genauen Turmfortschritt deiner Gegner."),
+        AUGE(1, 6, ENDER_EYE, "Spion", new int[]{350}, "Zeigt dir den genauen Turmfortschritt deiner Gegner."),
         DROPBONUS(2, 2, COOKIE, "Dropbonus", new int[]{50, 85, 160}, "Dein Team hat eine <blue>10%</blue> Chance auf mehr Drops.", "Dein Team hat eine <blue>15%</blue> Chance auf mehr Drops.", "Dein Team hat eine <blue>20%</blue> Chance auf mehr Drops."),
-        QUICKSPAWN(2, 3, CLOCK, "Quick Spawn", new int[]{75, 125}, "Deine Cookie-Blöcke respawnen um <blue>20%</blue> schneller.", "Deine Cookie-Blöcke respawnen um <blue>30%</blue> schneller."),
+        QUICKSPAWN(2, 3, CLOCK, "Quick Spawn", new int[]{75, 125}, "Deine Maschinen produzieren <blue>20%</blue> schneller und deine Cookie-Blöcke respawnen <blue>20%</blue> schneller.", "Deine Maschinen produzieren <blue>30%</blue> schneller und deine Cookie-Blöcke respawnen <blue>30%</blue> schneller."),
         SICHERHEIT(2, 4, BEDROCK, "Sicherheit", new int[]{120}, "Gegner im Bereich eurer Maschinen werden blind."),
         RABATT(2, 5, CHEST, "Rabatt", new int[]{150, 200}, "Reduziert die Kosten beim Dorfbewohner um <blue>30%</blue>.", "Reduziert die Kosten bei der Hexe um <blue>30%</blue>."),
         EINZAHLEN(3, 2, PAPER, "Einfaches einzahlen", new int[]{60}, "Mit einem Linksklick auf den Bankier alle deine Cookies einzahlen"),
@@ -102,6 +102,7 @@ final class CookieShop {
             if (i == null) return;
             if (!g.pay(p, cost)) return;
             give(p, i);
+            g.bought(p, name);
             sound(p, Sound.ENTITY_ITEM_PICKUP, 1f);
             if (after != null) after.run();
         });
@@ -124,6 +125,7 @@ final class CookieShop {
             if (worn != null && worn.getType() == CHAINMAIL_CHESTPLATE) { Cookies.tell(p, "<red>Du trägst bereits ein Kettenhemd."); return; }
             if (!g.pay(p, t.up(Up.RABATT) > 0 ? 28 : 40)) return;
             p.getInventory().setChestplate(unbreakable(of(CHAINMAIL_CHESTPLATE)));
+            g.bought(p, "Kettenhemd");
             sound(p, Sound.ITEM_ARMOR_EQUIP_CHAIN, 1f);
         });
         sell(m, 7, p, 30, "Goldaxt", unbreakable(of(GOLDEN_AXE)));
@@ -185,6 +187,7 @@ final class CookieShop {
             m.set(10 + 2 * i, icon(of(COOKIE, amount), "<gold>Klicke, um " + amount + " Cookies einzuzahlen", "", "<gray>Ollis Guthaben: <gold>" + t.olli), c -> {
                 if (gone(p) || !g.pay(p, amount)) return;
                 t.olli += amount;
+                g.fed(p, amount);
                 g.progress(p, Cookies.Goal.BAU);
                 sound(p, Sound.ENTITY_VILLAGER_YES, 1f);
                 papa(p);

@@ -11,6 +11,8 @@ commands:
   spectate: {description: "Watch a player: /spectate <player>", aliases: [spec]}
   party: {description: "Party: /party <invite|accept|leave|list> [player]", aliases: [p]}
   bp: {description: "Team inventory in SpeedUHC Duo", aliases: [backpack]}
+  level: {description: "SpeedUHC level and achievements: /level [player]", aliases: [lvl]}
+  achievements: {description: "SpeedUHC and Cookies achievements: /achievements [speeduhc|cookies]", aliases: [erfolge]}
   stats: {description: Show your stats}
   kitroom: {description: "Build your own kit: /kitroom [vanilla|minecart|bed|dia_crystal]", aliases: [kit]}
   savekit: {description: Save the kit layout you are editing}

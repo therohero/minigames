@@ -36,6 +36,11 @@ final class Events implements Listener {
         main.parties.quit(e.getPlayer());
         main.lobby.forget(e.getPlayer());
     }
+    @EventHandler(ignoreCancelled = true) public void chat(io.papermc.paper.event.player.AsyncChatEvent e) {
+        Player p = e.getPlayer();
+        String s = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(e.message());
+        U.later(1, () -> { if (of(p) instanceof Game g && g.players.contains(p)) g.chat(p, s); });
+    }
     @EventHandler public void respawn(PlayerRespawnEvent e) { e.setRespawnLocation(main.lobby.spawn()); }
     @EventHandler public void vanillaDeath(PlayerDeathEvent e) { // only reached by /kill and similar
         e.setCancelled(true);
@@ -67,7 +72,9 @@ final class Events implements Listener {
         if (!voidDeath && e.getFinalDamage() < p.getHealth()) return;
         if (!voidDeath && e.getCause() != EntityDamageEvent.DamageCause.KILL && (totem(p.getInventory().getItemInMainHand()) || totem(p.getInventory().getItemInOffHand()))) return; // vanilla pops it
         e.setCancelled(true);
+        g.fatal = e;
         g.death(p, g.killer(p));
+        g.fatal = null;
     }
     private static boolean totem(ItemStack i) { return i.getType() == Material.TOTEM_OF_UNDYING; }
 

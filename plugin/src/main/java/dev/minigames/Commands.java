@@ -45,6 +45,11 @@ final class Commands implements TabExecutor {
                 if (g == null || g.state != Game.State.RUNNING) U.msg(p, "<red>That player is not in a running game."); else if (g.players.contains(p)) U.msg(p, "<red>You are already in that game."); else main.games.spectate(p, g);
             }
             case "bp" -> { if (main.games.of(p) instanceof SpeedUhc g) g.backpack(p); else U.msg(p, "<red>There is a team inventory only in SpeedUHC Duo."); }
+            case "level" -> {
+                org.bukkit.OfflinePlayer of = a.length == 0 ? p : Bukkit.getOfflinePlayerIfCached(a[0]);
+                if (of == null) U.msg(p, "<red>That player has never been here."); else Feats.show(p, of);
+            }
+            case "achievements" -> Feats.menu(p, a.length > 0 && a[0].equalsIgnoreCase("cookies") || a.length == 0 && main.games.of(p) instanceof Cookies ? Feats.Mode.COOKIES : Feats.Mode.SPEEDUHC);
             case "party" -> main.parties.command(p, a);
             case "stats" -> main.lobby.stats(p);
             case "kitroom" -> main.lobby.kitRoom(p, a.length > 0 ? a[0].toLowerCase() : null);
@@ -77,7 +82,8 @@ final class Commands implements TabExecutor {
         Collection<String> l = switch (c.getName() + a.length) {
             case "play1" -> main.games.types.keySet();
             case "duel2" -> main.kits.all().stream().map(Kit::id).toList();
-            case "duel1", "spectate1", "party2" -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+            case "achievements1" -> List.of("speeduhc", "cookies");
+            case "duel1", "spectate1", "party2", "level1" -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
             case "party1" -> List.of("invite", "accept", "leave", "list");
             case "kitroom1" -> Arrays.stream(KitRules.values()).map(r -> r.kit).toList();
             case "mg1" -> List.of("start", "stop", "setkit", "resetkit");

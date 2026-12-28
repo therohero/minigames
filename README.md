@@ -25,6 +25,9 @@ SpeedUHC is a rebuild of GommeHD's mode as it was in 2023. Farm for 14 minutes w
 drop apples, wooden tools come out as iron, and a diamond sword alone in the crafting grid gets Sharpness I for one level. Then everyone is
 teleported together and fights inside a closing border. Health only comes back through golden apples, golden heads and potions. After 15 minutes the rest
 meet in a deathmatch arena. Players vote for a scenario while waiting: Fireless, Enchantless, Shieldless, Bowless or none. In Duo, `/bp` opens the team inventory. With few players you may want shorter times, set on the panel's Games page.
+Kills, wins and achievements give experience for your level (`/level`), and every kill takes a few ranking points from the victim.
+
+SpeedUHC and Cookies have GommeHD's achievements, 31 and 34 of them: `/achievements`. Four of the Cookies ones are riddles whose solution was never published, so they cannot be earned.
 
 In Manhunt a random runner has one life to beat the Ender Dragon. The hunters get a tracking compass, start 30 seconds later and respawn when they die.
 Each match creates its own Overworld, Nether and End and deletes them afterwards.
@@ -49,7 +52,7 @@ Everyone who joins through e4mc or Cloudflare appears as 127.0.0.1, so ban by na
 
 ## Commands
 
-`/play [game]`, `/duel <player> [kit]`, `/accept`, `/leave`, `/spectate <player>`, `/party invite|accept|leave|list`, `/stats`, `/kitroom`, `/savekit`
+`/play [game]`, `/duel <player> [kit]`, `/accept`, `/leave`, `/spectate <player>`, `/party invite|accept|leave|list`, `/stats`, `/level [player]`, `/achievements [speeduhc|cookies]`, `/kitroom`, `/savekit`
 Admins: `/mg start|stop [id]`, `/mg setkit|resetkit <kit>`
 
 ## Code

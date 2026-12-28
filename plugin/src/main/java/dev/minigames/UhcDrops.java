@@ -13,10 +13,11 @@ import java.util.function.Predicate;
 
 import static org.bukkit.Material.*;
 
-/** What makes SpeedUHC fast: smelted and doubled ores, falling trees, cooked meat and better tools. Chances are assumed, GommeHD never published them. */
+/** What makes SpeedUHC fast: smelted and doubled ores, falling trees, cooked meat and better tools. GommeHD never published the chances: those of apples and the experience are worked out from recordings of 2023 and 2024, the rest is assumed. */
 final class UhcDrops {
     private static final NamespacedKey SHARPEN = new NamespacedKey("minigames", "uhc_sharpness"), POWER = new NamespacedKey("minigames", "uhc_power"), BOOKS = new NamespacedKey("minigames", "uhc_book");
-    private static final double APPLE = .05, GOLDEN_APPLE_CHANCE = .006, WHEAT_CHANCE = .15;
+    /** Per leaf. Two recorded inventories held 115 apples and 11 golden ones from about 850 logs, mostly dark oak with some four leaves per log. */
+    private static final double APPLE = .036, GOLDEN_APPLE_CHANCE = .0035, WHEAT_CHANCE = .15;
     private static final int[][] NEAR = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
     /** Drops that replace the vanilla ones, or null. */
@@ -32,13 +33,12 @@ final class UhcDrops {
             default -> null;
         };
     }
-    /** "A little" experience for every ore, says GommeHD; players had about 25 levels after farming. */
+    /** Worked out from the level bar in recordings: a diamond gives far more than everything else. */
     private static int xp(Material m) {
         return switch (kind(m)) {
-            case "COAL_ORE" -> 1 + U.RND.nextInt(2);
-            case "IRON_ORE", "COPPER_ORE" -> 2;
-            case "GOLD_ORE" -> 3;
-            case "DIAMOND_ORE" -> 5 + U.RND.nextInt(4);
+            case "COAL_ORE", "IRON_ORE", "COPPER_ORE" -> 1;
+            case "GOLD_ORE" -> 2;
+            case "DIAMOND_ORE" -> 10 + U.RND.nextInt(7);
             default -> 0;
         };
     }
@@ -58,6 +58,7 @@ final class UhcDrops {
         if (!ore) { if (own != null) give(p, own); return own != null; }
         for (Block o : veins && !m.name().contains("REDSTONE") && !m.name().contains("EMERALD") ? vein(b, natural) : List.of(b)) {
             give(p, own != null ? own : o.getDrops(tool, p));
+            if (kind(m).equals("DIAMOND_ORE")) Feats.U_GEMS.add(p, 2);
             int xp = xp(m);
             if (xp > 0) p.giveExp(xp);
             if (!o.equals(b)) o.setType(AIR);
@@ -107,13 +108,14 @@ final class UhcDrops {
         U.give(p, U.of(OAK_LOG, Math.min(64, logs.size())));
         if (logs.size() > 64) for (int n = logs.size() - 64; n > 0; n -= 64) U.give(p, U.of(OAK_LOG, Math.min(64, n)));
         fruit(p, Math.min(120, leaves.size())); // giant trees would drop far too much
+        Feats.U_TREES.add(p, 1);
         return true;
     }
     private static void fruit(Player p, int leaves) {
         int red = 0, gold = 0;
         for (int i = 0; i < leaves; i++) { double r = U.RND.nextDouble(); if (r < GOLDEN_APPLE_CHANCE) gold++; else if (r < GOLDEN_APPLE_CHANCE + APPLE) red++; }
         if (red > 0) U.give(p, U.of(Material.APPLE, red));
-        if (gold > 0) U.give(p, U.of(GOLDEN_APPLE, gold));
+        if (gold > 0) { U.give(p, U.of(GOLDEN_APPLE, gold)); Feats.U_APPLES.add(p, gold); }
     }
 
     static void mob(EntityDeathEvent e) {
