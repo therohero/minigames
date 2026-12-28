@@ -8,8 +8,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.util.List;
 
 public final class Main extends JavaPlugin {
+    private static final String UHC = "mg_uhc";
     private static Main instance;
-    World lobbyWorld, arenaWorld, swapWorld;
+    World lobbyWorld, arenaWorld, swapWorld, uhcWorld;
     Manager games;
     Kits kits;
     Stats stats;
@@ -22,11 +23,18 @@ public final class Main extends JavaPlugin {
     @Override public void onEnable() {
         instance = this;
         lobbyWorld = voidWorld("mg_lobby");
-        Manhunt.cleanUp(lobbyWorld.getWorldFolder().getParentFile());
+        Manhunt.cleanUp(lobbyWorld.getWorldFolder().getParentFile(), Manhunt.PREFIX);
+        Manhunt.cleanUp(lobbyWorld.getWorldFolder().getParentFile(), UHC); // chunks are saved during a match, but every start gets a new world
         arenaWorld = voidWorld("mg_arena");
         arenaWorld.setAutoSave(false);
         swapWorld = survivalWorld("mg_swap");
         swapWorld.setAutoSave(false);
+        uhcWorld = new WorldCreator(UHC).forcedSpawnPosition(io.papermc.paper.math.Position.block(0, 300, 0), 0, 0).createWorld(); // searching for a spawn point would take seconds at every start
+        rules(uhcWorld);
+        uhcWorld.setDifficulty(Difficulty.NORMAL);
+        uhcWorld.getPopulators().add(new UhcWorld());
+        uhcWorld.setAutoSave(false);
+        UhcDrops.register();
         stats = new Stats(this);
         kits = new Kits(this);
         parties = new Parties();
@@ -51,6 +59,7 @@ public final class Main extends JavaPlugin {
         if (stats != null) stats.save();
         if (arenaWorld != null) Bukkit.unloadWorld(arenaWorld, false); // arenas are rebuilt every match, never kept
         if (swapWorld != null) Bukkit.unloadWorld(swapWorld, false);
+        if (uhcWorld != null) Bukkit.unloadWorld(uhcWorld, false);
     }
 
     private World voidWorld(String name) {

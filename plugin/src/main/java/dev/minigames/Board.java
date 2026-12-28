@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.*;
 
 import java.util.*;
+import java.util.function.*;
 
 /** One sidebar per player, plus coloured name tags for team games. */
 final class Board {
@@ -26,6 +27,28 @@ final class Board {
             s.setScore(15 - i);
             s.customName(U.t(lines.get(i)));
         }
+    }
+
+    /** Hearts below every name and kills behind it. */
+    static void fighters(Player viewer, Collection<Player> alive, Function<Player, NamedTextColor> color, ToIntFunction<Player> kills) {
+        Scoreboard sb = viewer.getScoreboard();
+        if (sb == Bukkit.getScoreboardManager().getMainScoreboard()) return;
+        Objective o = sb.getObjective("hp");
+        if (o == null) { o = sb.registerNewObjective("hp", Criteria.DUMMY, U.t("<red>\u2764")); o.setDisplaySlot(DisplaySlot.BELOW_NAME); }
+        for (Player p : alive) {
+            o.getScore(p.getName()).setScore((int) Math.ceil(p.getHealth()));
+            Team t = sb.getTeam("u_" + p.getName());
+            if (t == null) t = sb.registerNewTeam("u_" + p.getName());
+            if (!t.hasEntry(p.getName())) t.addEntry(p.getName());
+            t.color(color.apply(p));
+            t.suffix(U.t(" <white>" + kills.applyAsInt(p)));
+        }
+    }
+    static void noFighters(Player viewer) {
+        Scoreboard sb = viewer.getScoreboard();
+        if (sb == Bukkit.getScoreboardManager().getMainScoreboard()) return;
+        if (sb.getObjective("hp") != null) sb.getObjective("hp").unregister();
+        for (Team t : Set.copyOf(sb.getTeams())) if (t.getName().startsWith("u_")) t.unregister();
     }
 
     static void colors(Player viewer, Map<Player, NamedTextColor> colors) {

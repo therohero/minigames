@@ -15,7 +15,7 @@ import java.util.*;
 
 /** Runners try to beat the Ender Dragon, hunters track them down. Every match has its own Overworld, Nether and End, deleted afterwards. */
 final class Manhunt extends Game {
-    private static final String PREFIX = "mg_hunt_";
+    static final String PREFIX = "mg_hunt_";
     private static final int RUNNER = 0, HUNTER = 1, SKY = 300, RESPAWN_SECONDS = 3;
     private static final World.Environment[] DIMENSIONS = {World.Environment.NORMAL, World.Environment.NETHER, World.Environment.THE_END};
     private static final NamespacedKey TRACKER = new NamespacedKey("minigames", "tracker");
@@ -93,8 +93,8 @@ final class Manhunt extends Game {
         f.delete();
     }
     /** Removes worlds that a crash left behind. */
-    static void cleanUp(File dimensions) {
-        File[] l = dimensions.listFiles((d, n) -> n.startsWith(PREFIX));
+    static void cleanUp(File dimensions, String prefix) {
+        File[] l = dimensions.listFiles((d, n) -> n.startsWith(prefix));
         if (l != null) for (File f : l) delete(f);
     }
 

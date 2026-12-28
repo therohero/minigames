@@ -7,7 +7,7 @@ import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.entity.*;
-import org.bukkit.event.inventory.InventoryInteractEvent;
+import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -71,6 +71,12 @@ abstract class Game {
     boolean damage(Player victim, Player attacker, EntityDamageEvent e) { return pvp || attacker == null; }
     void explode(List<Block> blocks) { blocks.clear(); }
     void quitAlive(Player p) {}
+    /** Something other than a player died inside this match. */
+    void mobDeath(EntityDeathEvent e) {}
+    void prepareCraft(Player p, PrepareItemCraftEvent e) {}
+    void crafted(Player p, CraftItemEvent e) {}
+    void consume(PlayerItemConsumeEvent e) {}
+    boolean brewOk(BrewEvent e) { return true; }
     List<String> lines(Player p) { return List.of("<white>Alive: <green>" + alive.size(), "<white>Kills: <green>" + kills.getOrDefault(p, 0)); }
     /** The whole sidebar of a running match, or null for the usual clock followed by {@link #lines}. */
     List<String> board(Player p) { return null; }
@@ -200,11 +206,13 @@ abstract class Game {
 
     boolean hasTeams() { return false; }
     /** Puts everyone into one of n teams: parties stay together, everyone else fills the emptiest team. */
-    int[] fillTeams(int n) {
-        int size = max / n;
+    int[] fillTeams(int n) { return fillTeams(n, max / n); }
+    int[] fillTeams(int n, int size) {
         int[] count = new int[n];
         Set<Player> done = new HashSet<>();
-        for (Player p : players) {
+        List<Player> order = new ArrayList<>(players);
+        order.sort(Comparator.comparingInt(p -> -Main.get().parties.of(p).size())); // while there is still a free team for them
+        for (Player p : order) {
             if (done.contains(p)) continue;
             List<Player> group = Main.get().parties.of(p).stream().filter(players::contains).filter(o -> !done.contains(o)).toList();
             for (Player m : group) {

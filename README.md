@@ -9,7 +9,7 @@ Needs Java 25. `cloudflared` is only needed for the Cloudflare option.
 
 ## Games
 
-BedWars, SkyWars, Cookies (Solo with 8 players, Duo with 16), Pillars of Fortune, Duels (29 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, Manhunt, One in the Chamber, Gun Game.
+BedWars, SkyWars, Cookies (Solo with 8 players, Duo with 16), Pillars of Fortune, Duels (29 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, SpeedUHC (Solo and Duo with 16), Manhunt, One in the Chamber, Gun Game.
 
 For exactly two players: Connect Four, Tic Tac Toe, Gomoku, Reversi, Memory, Quick Hit, Quake, Snowball Fight, Knockout, King of the Hill,
 Paint Floor, Parkour Race, Mine Race, Target Shoot.
@@ -20,6 +20,11 @@ SkyWars has seven maps: Overgrown, Peaks, Dubai, Fox, Pirates, Tribes and Lyra. 
 match begins. PvP is off for the first 40 seconds, the chests refill every 3 minutes, a lootdrop lands in the middle and at the end the border closes in.
 To add your own maps, put structure files (`.nbt`) with a structure void at or above every start into `server/plugins/Minigames/skywars/` and
 restart the server. A file with the name of a built-in map replaces it.
+
+SpeedUHC is a rebuild of GommeHD's mode as it was in 2023. Farm for 14 minutes without PvP: ores drop smelted and doubled, whole trees fall and
+drop apples, wooden tools come out as iron, and a diamond sword alone in the crafting grid gets Sharpness I for one level. Then everyone is
+teleported together and fights inside a closing border. Health only comes back through golden apples, golden heads and potions. After 15 minutes the rest
+meet in a deathmatch arena. Players vote for a scenario while waiting. With few players you may want shorter times, set on the panel's Games page.
 
 In Manhunt a random runner has one life to beat the Ender Dragon. The hunters get a tracking compass, start 30 seconds later and respawn when they die.
 Each match creates its own Overworld, Nether and End and deletes them afterwards.
