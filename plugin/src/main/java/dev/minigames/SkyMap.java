@@ -33,31 +33,48 @@ final class SkyMap {
 
     /** Made by tools/skywars_maps.py. A file with the same name in the folder replaces one. */
     private static final List<String> BUILT_IN = List.of("overgrown", "peaks", "dubai", "fox", "pirates", "tribes", "lyra");
-    private static List<SkyMap> all;
-    private static SkyMap last;
-    /** A random map with a start for at least this many players, or null if there is none. */
+    /** The maps to choose from, null until the first match; one that turns out to be broken is taken out. */
+    private static List<String> names;
+    private static final Map<String, SkyMap> loaded = new HashMap<>();
+    private static String last;
+    static List<String> names() {
+        if (names != null) return names;
+        Set<String> found = new TreeSet<>(BUILT_IN);
+        String[] files = folder().list((d, n) -> n.endsWith(".nbt"));
+        if (files != null) for (String f : files) found.add(f.substring(0, f.length() - 4));
+        return names = new ArrayList<>(found);
+    }
+    private static File folder() { return new File(Main.get().getDataFolder(), "skywars"); }
+    /**
+     * A random map with a start for at least this many players, or null if there is none.
+     * Loading blocks the server for a moment, so only the map that is played is loaded, and it stays in memory.
+     */
     static SkyMap random(int players) {
-        if (all == null) {
-            all = new ArrayList<>();
-            Set<String> names = new TreeSet<>(BUILT_IN);
-            File dir = new File(Main.get().getDataFolder(), "skywars");
-            String[] files = dir.list((d, n) -> n.endsWith(".nbt"));
-            if (files != null) for (String f : files) names.add(f.substring(0, f.length() - 4));
-            for (String n : names) {
-                File f = new File(dir, n + ".nbt");
-                try (InputStream in = f.exists() ? new FileInputStream(f) : Main.get().getResource("skywars/" + n + ".nbt")) {
-                    SkyMap m = new SkyMap(n, in);
-                    if (m.seats.size() < 2) throw new IllegalArgumentException("it needs a structure void at every start, at least 2");
-                    if (m.drops.isEmpty()) throw new IllegalArgumentException("it has no chest or open ground in the middle");
-                    all.add(m);
-                } catch (Exception e) { Main.get().getLogger().warning("SkyWars map " + n + " not loaded: " + e.getMessage()); }
-            }
+        List<String> order = new ArrayList<>(names());
+        Collections.shuffle(order, U.RND);
+        if (order.remove(last)) order.add(last); // not the same map twice in a row, unless no other one fits
+        for (String n : order) {
+            SkyMap m = load(n);
+            if (m == null || m.seats.size() < players) continue;
+            last = n;
+            return m;
         }
-        List<SkyMap> fit = all.stream().filter(m -> m.seats.size() >= players).toList();
-        if (fit.isEmpty()) return null;
-        SkyMap m;
-        do m = fit.get(U.RND.nextInt(fit.size())); while (m == last && fit.size() > 1); // not the same map twice in a row
-        return last = m;
+        return null;
+    }
+    static SkyMap load(String n) {
+        if (loaded.containsKey(n)) return loaded.get(n);
+        File f = new File(folder(), n + ".nbt");
+        try (InputStream in = f.exists() ? new FileInputStream(f) : Main.get().getResource("skywars/" + n + ".nbt")) {
+            SkyMap m = new SkyMap(n, in);
+            if (m.seats.size() < 2) throw new IllegalArgumentException("it needs a structure void at every start, at least 2");
+            if (m.drops.isEmpty()) throw new IllegalArgumentException("it has no chest or open ground in the middle");
+            loaded.put(n, m);
+            return m;
+        } catch (Exception e) {
+            Main.get().getLogger().warning("SkyWars map " + n + " not loaded: " + e.getMessage());
+            names().remove(n);
+            return null;
+        }
     }
 
     private SkyMap(String file, InputStream in) throws IOException {
