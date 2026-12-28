@@ -117,12 +117,14 @@ final class Lobby {
 
     void gameMenu(Player p) {
         Menu m = new Menu("Choose a game", 6);
-        int slot = 10;
+        int slot = 0;
+        boolean pairs = false;
         for (GameType t : Main.get().games.types.values()) {
+            if (t.isPair() && !pairs) { pairs = true; slot = (slot + 8) / 9 * 9 + 9; } // the two player games follow after an empty row
             int n = Main.get().games.games.stream().filter(g -> g.type == t).mapToInt(g -> g.players.size()).sum();
             m.set(slot, U.item(t.icon, 1, (t.enabled ? "<gold><bold>" : "<red><strikethrough>") + t.name, t.desc, "", "Playing: <white>" + n, t.enabled ? "<yellow>Click to play" : "<red>Turned off"),
                     c -> { p.closeInventory(); Main.get().games.play(p, t.id); });
-            if (++slot % 9 == 8) slot += 2;
+            slot++;
         }
         m.open(p);
     }

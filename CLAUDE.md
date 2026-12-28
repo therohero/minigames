@@ -12,7 +12,7 @@ Needs Java 25. There is no linter; the only tests are the match tests below.
 
 Pushing a tag such as `v1.0.0` publishes both jars as a GitHub release.
 
-`tools/matchtest/run.sh [cookies] [solo] [duo] [maps]` plays Cookies and SpeedUHC matches with simulated players and loads the SkyWars maps on throwaway Paper servers (its head says what it needs) and ends with `RESULT good N bad 0` for each. It takes a few minutes because it runs two servers at a time; run it after changes to those modes, the maps, `Game` or `Events`.
+`tools/matchtest/run.sh [cookies] [solo] [duo] [maps] [old_duels] [old_ffa]` plays Cookies, SpeedUHC and 1.8 mode matches with simulated players and loads the SkyWars maps on throwaway Paper servers (its head says what it needs) and ends with `RESULT good N bad 0` for each. It takes a few minutes because it runs two servers at a time; run it after changes to those modes, the maps, `Game` or `Events`.
 
 To check other plugin behaviour, run it on a real Paper server. Use a copy outside the repo on another port: `server/` is the user's live server (git-ignored), with their stats and settings.
 
@@ -42,6 +42,8 @@ Two Gradle modules:
 **Cookies.** A rebuild of GommeHD's removed team mode in its last state (Minecraft 1.20, 2023): `Cookies` is the match, `CookieShop` the villagers' menus, prices and texts, `CookieMachine` the machines. It is registered twice, as `cookies_solo` (8 x 1) and `cookies_duo` (8 x 2). Its texts are the German originals, unlike the rest of the plugin. Follow the original instead of rebalancing; comments with "assumed" mark what no source states. Cookies are balances (own and team account), and dropped cookie items are collected by `Cookies.onTick`, not by vanilla pickup.
 
 **SpeedUHC.** A rebuild of GommeHD's mode in its last state (Minecraft 1.20, 2023), registered as `speeduhc_solo` (16 x 1) and `speeduhc_duo` (8 x 2): `SpeedUhc` is the match and its phases, `UhcDrops` the drops and recipes, `UhcWorld` the extra ores and the Nether structures. Its texts are German, and as with Cookies, "assumed" marks what no source states. It plays in `mg_uhc`, which is deleted and created anew at every start; unlike in the other worlds its chunks are saved when they unload, so that a match keeps its changes. For the deathmatch the match moves to a second slot in the arena world (`w`, `slot` and `ox` change). Never load its terrain synchronously: ask for the chunks early and wait, as `fightPlacesLoaded` does.
+
+**1.8 modes.** `BedDuel` is MLG Rush, Bed Fight and Fireball Fight; `OldFfa` is the base of `KnockFfa` and `SoupFfa`; `SurvivalGames` stands alone. `oldPvp` removes the attack cooldown and sweeping, `oldRods` brings back the knockback of rods, snowballs and eggs. `U.reset` puts the cooldown back, so set `ATTACK_SPEED` again after every respawn.
 
 **Achievements.** `Feats` holds GommeHD's achievements for SpeedUHC and Cookies, and SpeedUHC's levels and ranking points, all in `stats.yml`. The matches report what happens with `reach`, `add` (counts over all rounds) and `addNew`. Four Cookies achievements are riddles nobody has solved: they are listed but cannot be earned, so do not invent a solution. In `Game.death`, `fatal` is the hit that kills; `getLastDamageCause` is the one before it, because deaths are cancelled.
 

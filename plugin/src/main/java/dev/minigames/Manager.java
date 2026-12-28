@@ -46,6 +46,10 @@ final class Manager {
                 "runners", 1, "headStartSeconds", 30));
         reg(new GameType("oitc", "One in the Chamber", Material.ARROW, "One arrow, one kill", 2, 12, t -> new ArenaFfa(t, false), "killsToWin", 15));
         reg(new GameType("gungame", "Gun Game", Material.GOLDEN_SWORD, "30 kills: lose your weapons, then your armor", 2, 12, t -> new ArenaFfa(t, true)));
+        reg(new GameType("survivalgames", "Survival Games", Material.CHEST, "1.8 combat: search chests, last one standing wins", 2, 16, SurvivalGames::new,
+                "graceSeconds", 20, "refillSeconds", 240, "shrinkSeconds", 480));
+        reg(new GameType("soup", "Soup PvP", Material.MUSHROOM_STEW, "1.8 combat: five kits, soup heals at once", 2, 12, SoupFfa::new, "killsToWin", 20, "maxMinutes", 15));
+        reg(new GameType("knockffa", "Knock FFA", Material.FISHING_ROD, "1.8 combat: no damage, knock everyone off", 2, 12, KnockFfa::new, "killsToWin", 20, "maxMinutes", 10));
         reg(new GameType("duels", "Duels", Material.DIAMOND_SWORD, "1v1 and 2v2 in every kit", 2, 2, t -> { throw new IllegalStateException("duels start from the queue"); },
                 "firstTo", 1, "maxMinutes", 15));
         // Two player games
@@ -63,6 +67,9 @@ final class Manager {
         reg(new GameType("parkour", "Parkour Race", Material.RABBIT_FOOT, "2 players: same course, first to finish", 2, 2, ParkourRace::new, "maxMinutes", 10).pair());
         reg(new GameType("minerace", "Mine Race", Material.DIAMOND_PICKAXE, "2 players: dig to the emerald first", 2, 2, MineRace::new, "depth", 60, "maxMinutes", 10).pair());
         reg(new GameType("targets", "Target Shoot", Material.TARGET, "2 players: hit the targets first", 2, 2, TargetShoot::new, "goal", 15, "maxMinutes", 5).pair());
+        reg(new GameType("mlgrush", "MLG Rush", Material.SANDSTONE, "2 players, 1.8 combat: bridge over and break the bed", 2, 2, t -> new BedDuel(t, BedDuel.Mode.MLG), "goal", 5, "maxMinutes", 10).pair());
+        reg(new GameType("bedfight", "Bed Fight", Material.WHITE_BED, "2 players, 1.8 combat: break the bed, then the last kill scores", 2, 2, t -> new BedDuel(t, BedDuel.Mode.BEDFIGHT), "goal", 3, "maxMinutes", 15).pair());
+        reg(new GameType("fireball", "Fireball Fight", Material.FIRE_CHARGE, "2 players, 1.8 combat: Bed Fight with fireballs and TNT", 2, 2, t -> new BedDuel(t, BedDuel.Mode.FIREBALL), "goal", 3, "maxMinutes", 15).pair());
         FileConfiguration c = main.getConfig();
         for (GameType t : types.values()) {
             t.enabled = c.getBoolean("games." + t.id + ".enabled", true);

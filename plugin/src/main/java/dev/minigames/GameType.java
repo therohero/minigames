@@ -25,6 +25,7 @@ final class GameType {
     }
     /** Fixes the game at exactly two players. */
     GameType pair() { pair = true; opts.keySet().removeAll(List.of("minPlayers", "maxPlayers")); return this; }
+    boolean isPair() { return pair; }
     int opt(String k) { return opts.getOrDefault(k, 0); }
     int min() { return pair ? 2 : Math.max(1, opt("minPlayers")); }
     int max() { return pair ? 2 : Math.max(min(), opts.containsKey("teamSize") && opts.containsKey("teams") ? opt("teams") * opt("teamSize") : opts.getOrDefault("maxPlayers", 2)); }

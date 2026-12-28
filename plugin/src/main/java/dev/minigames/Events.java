@@ -88,10 +88,10 @@ final class Events implements Listener {
         if (e.getTarget() instanceof Player p && main.games.at(p.getLocation()) instanceof BedWars b && b.team.containsKey(p) && b.ownMob(e.getEntity(), p)) e.setCancelled(true);
     }
 
-    /** SkyWars and SpeedUHC before PvP is on: no pushing, pulling or splashing others off their island either. */
+    /** SkyWars, SpeedUHC and Survival Games before PvP is on: no pushing, pulling or splashing others off their island either. */
     private boolean spared(Entity victim, Object by) {
         if (by instanceof Projectile s) by = s.getShooter();
-        return victim instanceof Player p && by != p && (of(p) instanceof SkyWars || of(p) instanceof SpeedUhc) && playing(of(p), p) && !of(p).pvp;
+        return victim instanceof Player p && by != p && (of(p) instanceof SkyWars || of(p) instanceof SpeedUhc || of(p) instanceof SurvivalGames) && playing(of(p), p) && !of(p).pvp;
     }
     @EventHandler(ignoreCancelled = true) public void push(EntityPushedByEntityAttackEvent e) { if (spared(e.getEntity(), e.getPushedBy())) e.setCancelled(true); }
     @EventHandler(ignoreCancelled = true) public void pull(PlayerFishEvent e) { if (e.getState() == PlayerFishEvent.State.CAUGHT_ENTITY && spared(e.getCaught(), e.getPlayer())) e.setCancelled(true); }
@@ -194,10 +194,11 @@ final class Events implements Listener {
         if (!(e.getEntity().getShooter() instanceof Player p)) return;
         Game g = of(p);
         if (playing(g, p)) g.projectileHit(p, e);
+        if (playing(g, p) && g.oldRods && e.getHitEntity() instanceof Player v && v != p && playing(g, v) && !e.isCancelled() && (e.getEntity() instanceof FishHook || e.getEntity() instanceof Snowball || e.getEntity() instanceof Egg)) v.damage(.01, p);
         if (g instanceof Spleef && e.getHitBlock() != null && Spleef.floor(e.getHitBlock()) && !g.outside(e.getHitBlock().getLocation().add(.5, 0, .5), 0)) e.getHitBlock().setType(Material.AIR);
         if (g instanceof BedWars b && e.getEntity() instanceof Snowball && playing(g, p)) b.snowball(p, e.getEntity().getLocation());
     }
-    @EventHandler public void egg(PlayerEggThrowEvent e) { if (of(e.getPlayer()) instanceof BedWars) e.setHatching(false); }
+    @EventHandler public void egg(PlayerEggThrowEvent e) { if (of(e.getPlayer()) instanceof Game g && (g instanceof BedWars || g.oldRods)) e.setHatching(false); }
     @EventHandler public void drink(PlayerItemConsumeEvent e) {
         if (playing(of(e.getPlayer()), e.getPlayer())) of(e.getPlayer()).consume(e);
         if (of(e.getPlayer()) instanceof Cookies && e.getItem().getType() == Material.POTION) e.setReplacement(new ItemStack(Material.AIR));
@@ -231,7 +232,7 @@ final class Events implements Listener {
     @EventHandler(ignoreCancelled = true) public void drag(InventoryDragEvent e) { if (e.getWhoClicked() instanceof Player p && of(p) instanceof Game g && playing(g, p)) g.clickInventory(p, e, e.getRawSlots()); }
     @EventHandler(ignoreCancelled = true) public void openInventory(InventoryOpenEvent e) { if (e.getPlayer() instanceof Player p && of(p) instanceof Game g && playing(g, p)) g.openInventory(p, e.getInventory()); }
     @EventHandler public void closeInventory(InventoryCloseEvent e) { if (e.getPlayer() instanceof Player p && of(p) instanceof Game g) g.closeInventory(p, e.getInventory()); }
-    @EventHandler public void craft(CraftItemEvent e) { if (e.getWhoClicked() instanceof Player p && !(of(p) instanceof SkyWars || of(p) instanceof Pillars || of(p) instanceof DeathSwap || of(p) instanceof Manhunt || of(p) instanceof SpeedUhc || of(p) instanceof Duel || admin(p))) e.setCancelled(true); else if (e.getWhoClicked() instanceof Player p && playing(of(p), p)) of(p).crafted(p, e); }
+    @EventHandler public void craft(CraftItemEvent e) { if (e.getWhoClicked() instanceof Player p && !(of(p) instanceof SkyWars || of(p) instanceof Pillars || of(p) instanceof DeathSwap || of(p) instanceof Manhunt || of(p) instanceof SpeedUhc || of(p) instanceof SurvivalGames || of(p) instanceof Duel || admin(p))) e.setCancelled(true); else if (e.getWhoClicked() instanceof Player p && playing(of(p), p)) of(p).crafted(p, e); }
     @EventHandler public void prepareCraft(PrepareItemCraftEvent e) {
         if (!(e.getView().getPlayer() instanceof Player p)) return;
         Game g = of(p);

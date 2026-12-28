@@ -9,10 +9,18 @@ Needs Java 25. `cloudflared` is only needed for the Cloudflare option.
 
 ## Games
 
-BedWars, SkyWars, Cookies (Solo with 8 players, Duo with 16), Pillars of Fortune, Duels (29 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, SpeedUHC (Solo and Duo with 16), Manhunt, One in the Chamber, Gun Game.
+BedWars, SkyWars, Cookies (Solo with 8 players, Duo with 16), Pillars of Fortune, Duels (29 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, SpeedUHC (Solo and Duo with 16), Manhunt, One in the Chamber, Gun Game, Survival Games, Soup PvP, Knock FFA.
 
 For exactly two players: Connect Four, Tic Tac Toe, Gomoku, Reversi, Memory, Quick Hit, Quake, Snowball Fight, Knockout, King of the Hill,
-Paint Floor, Parkour Race, Mine Race, Target Shoot.
+Paint Floor, Parkour Race, Mine Race, Target Shoot, MLG Rush, Bed Fight, Fireball Fight.
+
+Six modes are played with 1.8 combat: no attack cooldown or sweeping, and fishing rods, snowballs and eggs knock players back.
+- **Survival Games**: search chests in four landscapes, with the best ones in the middle. PvP is off for 20 seconds, the chests refill once, and after 8 minutes the border closes.
+- **Soup PvP**: five kits, health only comes back from mushroom stew, which heals at once. A kill refills your stew.
+- **Knock FFA**: nobody takes damage. Jump down from the safe platform and knock the others off. Placed blocks vanish after 5 seconds.
+- **MLG Rush**: bridge over and break the enemy bed for a point.
+- **Bed Fight**: a broken bed ends the respawns, and the next kill scores.
+- **Fireball Fight**: Bed Fight with fireballs, fireball jumps and TNT.
 
 Gun Game is first to 30 kills. Each kill gives a worse weapon until you have a stick, then takes your armor away. The last kill is with a stick and no armor.
 

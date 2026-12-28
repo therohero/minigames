@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plays whole matches with simulated players on throwaway Paper servers: tools/matchtest/run.sh [cookies] [solo] [duo] [maps] (default: all).
+# Plays whole matches with simulated players on throwaway Paper servers: tools/matchtest/run.sh [cookies] [solo] [duo] [maps] [old_duels] [old_ffa] (default: all).
 # Needs a Paper server folder outside the repo that has been started once, with the EULA accepted: $MATCHTEST_DIR/server, by default /tmp/mgtest/server.
 # Never point it at a server that is in use. The test servers are copies of it next to it.
 set -u
@@ -10,7 +10,7 @@ rm -rf "$T/build"; mkdir -p "$T"/build/{loader,tests} "$T/out"
 cp "$repo/plugin/build/libs/Minigames.jar" "$T/build/mg.jar"
 CP=$(find "$T/server/libraries" "$T/server/versions" -name "*.jar" | tr '\n' ':')
 javac -nowarn -d "$T/build/loader" -cp "$CP" "$here/Loader.java" || exit 1
-javac -nowarn -d "$T/build/tests" -cp "$T/build/mg.jar:$CP" "$here"/{Cookies,Uhc,Maps}Test.java || exit 1
+javac -nowarn -d "$T/build/tests" -cp "$T/build/mg.jar:$CP" "$here"/{Cookies,Uhc,Maps,Old}Test.java || exit 1
 jar uf "$T/build/mg.jar" -C "$T/build/tests" .
 printf 'name: MatchTest\nversion: 1\nmain: t.Loader\napi-version: "26.3"\ndepend: [Minigames]\n' > "$T/build/loader/plugin.yml"
 jar cf "$T/build/loader.jar" -C "$T/build/loader" .
@@ -25,9 +25,9 @@ one() { # name, port, test class
   (cd "$S" && OUT=$T/out PART=$1 MATCHTEST=$3 timeout -k 5 "${LIMIT:-150}" nice java -Xmx2500M -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar paper.jar nogui > run.log 2>&1)
   { echo "== $1"; cat "$T/out/$1.txt"; grep -E "ERROR|Exception|at dev.minigames" "$S/run.log" | head -15; } > "$T/out/$1.report" 2>&1
 }
-[ $# -gt 0 ] || set -- cookies solo duo maps
+[ $# -gt 0 ] || set -- cookies solo duo maps old_duels old_ffa
 for p in "$@"; do
-  case $p in cookies) one cookies 25596 CookiesTest & ;; solo) one solo 25597 UhcTest & ;; duo) one duo 25598 UhcTest & ;; maps) one maps 25595 MapsTest & ;; *) echo "unknown part $p"; exit 2 ;; esac
+  case $p in cookies) one cookies 25596 CookiesTest & ;; solo) one solo 25597 UhcTest & ;; duo) one duo 25598 UhcTest & ;; maps) one maps 25595 MapsTest & ;; old_duels) one old_duels 25594 OldTest & ;; old_ffa) one old_ffa 25593 OldTest & ;; *) echo "unknown part $p"; exit 2 ;; esac
   while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done # a third server only makes all of them slower
 done
 wait

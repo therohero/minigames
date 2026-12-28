@@ -44,6 +44,8 @@ abstract class Game {
 
     // Rules, set by subclasses
     boolean frozenStart = false, dropsOnDeath = false, hunger = false, oldPvp = false, pvp = true, fallDamage = true, regen = true, itemDrops = true;
+    /** Fishing rods, snowballs and eggs knock players back, as they did in 1.8. */
+    boolean oldRods = false;
 
     Game(GameType t) { this(t, Main.get().arenaWorld); }
     Game(GameType t, World world) { this(t, world, t.max()); }
