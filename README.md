@@ -9,7 +9,7 @@ Needs Java 25. `cloudflared` is only needed for the Cloudflare option.
 
 ## Games
 
-BedWars, SkyWars, Cookies, Pillars of Fortune, Duels (29 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, Manhunt, One in the Chamber, Gun Game.
+BedWars, SkyWars, Cookies (Solo with 8 players, Duo with 16), Pillars of Fortune, Duels (29 kits), The Bridge, Spleef, TNT Run, TNT Tag, Block Party, Death Swap, Manhunt, One in the Chamber, Gun Game.
 
 For exactly two players: Connect Four, Tic Tac Toe, Gomoku, Reversi, Memory, Quick Hit, Quake, Snowball Fight, Knockout, King of the Hill,
 Paint Floor, Parkour Race, Mine Race, Target Shoot.

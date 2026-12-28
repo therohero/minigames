@@ -22,8 +22,11 @@ final class Manager {
         main = m;
         reg(new GameType("bedwars", "BedWars", Material.RED_BED, "Protect your bed, destroy theirs", 2, 8, BedWars::new,
                 "teams", 8, "teamSize", 1, "respawnSeconds", 5, "ironTicks", 20, "goldTicks", 120, "diamondSeconds", 30, "emeraldSeconds", 60));
-        reg(new GameType("cookies", "Cookies", Material.COOKIE, "Collect cookies until Olli has filled your tower", 2, 6, Cookies::new,
-                "teams", 6, "teamSize", 1, "towerCookies", 750, "maxMinutes", 45, "oldCombat", 0));
+        reg(new GameType("cookies_solo", "Cookies Solo", Material.COOKIE, "Everyone for themselves: collect cookies until Olli has filled your tower", 2, 8, Cookies::new,
+                "teams", 8, "teamSize", 1, "towerCookies", 750, "maxMinutes", 45, "oldCombat", 0));
+        // At least three players, so that a party of two is not alone in the match
+        reg(new GameType("cookies_duo", "Cookies Duo", Material.COOKIE, "Teams of two: collect cookies until Olli has filled your tower", 3, 16, Cookies::new,
+                "teams", 8, "teamSize", 2, "towerCookies", 750, "maxMinutes", 45, "oldCombat", 0));
         reg(new GameType("skywars", "SkyWars", Material.GRASS_BLOCK, "Loot islands, last one standing wins", 2, 10, SkyWars::new,
                 "graceSeconds", 40, "refillSeconds", 180, "lootdropSeconds", 240, "shrinkSeconds", 420));
         reg(new GameType("pillars", "Pillars of Fortune", Material.BEDROCK, "A random item every few seconds", 2, 10, Pillars::new,
