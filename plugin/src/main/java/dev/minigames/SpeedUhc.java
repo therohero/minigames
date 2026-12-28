@@ -21,7 +21,7 @@ import static org.bukkit.Material.*;
  * Phases, times, border and texts were read off recordings of that version, the rules come from GommeHD's announcements. "Assumed" marks what no source states.
  */
 final class SpeedUhc extends Game {
-    private static final int SKY = 300, ROOM = 8, CAGE = 3, FARM_BORDER = 450, FLOOR = 100, GRAVE_SECONDS = 45, NO_FALL_SECONDS = 30;
+    private static final int SKY = 300, ROOM = 8, CAGE = 3, FARM_BORDER = 450, FIGHT_BORDER = 225, LAST_BORDER = 40, FLOOR = 100, GRAVE_SECONDS = 45, NO_FALL_SECONDS = 30;
     private static final String PREFIX = "<gray>[<green>SpeedUHC<gray>] ";
     private static final NamespacedKey HEAD = new NamespacedKey("minigames", "golden_head");
     private static final NamedTextColor[] COLORS = {NamedTextColor.RED, NamedTextColor.BLUE, NamedTextColor.GREEN, NamedTextColor.YELLOW, NamedTextColor.AQUA, NamedTextColor.LIGHT_PURPLE, NamedTextColor.GOLD, NamedTextColor.WHITE};
@@ -32,10 +32,15 @@ final class SpeedUhc extends Game {
         final String board, chat;
         Phase(String board, String chat) { this.board = board; this.chat = chat; }
     }
-    /** GommeHD had more scenarios, but only these are described anywhere. */
+    /**
+     * What could be voted for after the 1.20 update. Fireless and Enchantless were seen in recordings of that version, Shieldless was announced with it.
+     * Vein Miner was added in 2020 and never announced as removed. Bowless is only known from GommeHD's other UHC modes, so its place here is assumed.
+     * NoClean, Diamondless and Rodless are missing on purpose: that update removed them.
+     */
     enum Scenario {
         NONE("Kein Szenario", BARRIER, "Eine normale Runde"),
         FIRELESS("Fireless", LAVA_BUCKET, "Man kann keine Art von Feuerschaden kriegen"),
+        ENCHANTLESS("Enchantless", ENCHANTING_TABLE, "Items können nicht verzaubert werden"),
         SHIELDLESS("Shieldless", SHIELD, "Schilde können weder hergestellt noch benutzt werden"),
         VEINMINER("Vein Miner", DIAMOND_PICKAXE, "Benachbarte Erze derselben Art werden mit abgebaut"),
         BOWLESS("Bowless", BOW, "Bögen können weder hergestellt noch benutzt werden");
@@ -48,6 +53,7 @@ final class SpeedUhc extends Game {
     private final Map<Player, Scenario> votes = new HashMap<>();
     private final Map<Block, Grave> graves = new HashMap<>();
     private final Map<Integer, Double> damage = new HashMap<>();
+    private final Map<Integer, Inventory> packs = new HashMap<>();
     private final Set<Chunk> loaded = new HashSet<>();
     private final List<Location> cages = new ArrayList<>();
     private final World home = Main.get().uhcWorld;
@@ -125,24 +131,25 @@ final class SpeedUhc extends Game {
     @Override void onWait(Player p) { p.getInventory().setItem(0, U.item(PAPER, 1, "<yellow>Szenario wählen <gray>(Rechtsklick)")); }
     private void voteMenu(Player p) {
         Menu m = new Menu("Szenarien", 1);
+        int slot = 1;
         for (Scenario s : Scenario.values()) {
             long n = players.stream().filter(o -> votes.get(o) == s).count();
             ItemStack i = U.item(s.icon, 1, (s == Scenario.NONE ? "<red>" : "<yellow>") + s.title, s.text, "", "Stimmen: <green>" + n);
             i.setAmount((int) Math.max(1, n));
-            m.set(s.ordinal() * 2, i, c -> {
+            m.set(slot++, i, c -> {
                 if (state.ordinal() < State.RUNNING.ordinal() && players.contains(p)) { votes.put(p, s); tell(p, "Du hast für <yellow>" + s.title + "</yellow> gestimmt."); }
                 p.closeInventory();
             });
         }
         m.open(p);
     }
+    /** The scenario with the most votes; the first one in the menu wins a tie, so that the scoreboard never shows another one than is played. */
     private Scenario count() {
         Map<Scenario, Integer> n = new EnumMap<>(Scenario.class);
         votes.forEach((p, s) -> { if (players.contains(p)) n.merge(s, 1, Integer::sum); });
-        if (n.isEmpty()) return Scenario.NONE;
-        int most = Collections.max(n.values());
-        List<Scenario> best = n.keySet().stream().filter(s -> n.get(s) == most).toList();
-        return best.get(U.RND.nextInt(best.size()));
+        Scenario best = Scenario.NONE;
+        for (Scenario s : n.keySet()) if (n.get(s) > n.getOrDefault(best, 0)) best = s;
+        return best;
     }
 
     // ---- phases ----
@@ -208,7 +215,7 @@ final class SpeedUhc extends Game {
                 if (!fightPlacesLoaded()) { left = 1; return; }
                 info("<yellow>Alle Spieler werden teleportiert!");
                 fallDamage = false;
-                toCages(fightBorder() * SPREAD, livingTeams());
+                toCages(FIGHT_BORDER * SPREAD, livingTeams());
                 for (Player p : alive) for (PotionEffectType t : List.of(PotionEffectType.HASTE, PotionEffectType.RESISTANCE, PotionEffectType.DOLPHINS_GRACE)) p.removePotionEffect(t);
                 enter(Phase.PREPARE, 10);
             }
@@ -233,15 +240,15 @@ final class SpeedUhc extends Game {
         if (phase == Phase.FARM) {
             if (length - left == NO_FALL_SECONDS) { fallDamage = true; info("<red>Fallschaden ist nun aktiviert!"); } // when exactly is assumed
             if (left == 45) fightPlacesLoaded();
-        } else if (phase == Phase.FIGHT && length - left > 60) shrink(15, rate);
-        if (!hasTeams()) for (Player p : alive) p.sendActionBar(U.t("<red>Teaming ist verboten"));
+        } else if (phase == Phase.FIGHT && length - left > length / 15) shrink(LAST_BORDER, rate);
+        for (Player p : alive) p.sendActionBar(U.t(hasTeams() ? "<red>Teaming mit anderen Teams ist verboten" : "<red>Teaming ist verboten"));
     }
 
     /** Asks for the terrain below the next cages. The places move when somebody dies, and loading them on the spot would freeze the server. */
     private boolean fightPlacesLoaded() {
         boolean all = true;
         for (int i = 0, n = livingTeams(); i < n; i++) {
-            Location l = spot(i, n, fightBorder() * SPREAD);
+            Location l = spot(i, n, FIGHT_BORDER * SPREAD);
             if (loaded.stream().anyMatch(c -> c.getX() == l.getBlockX() >> 4 && c.getZ() == l.getBlockZ() >> 4)) continue;
             all = false;
             load(l);
@@ -257,34 +264,30 @@ final class SpeedUhc extends Game {
             U.title(p, "<gold>Schutzzeit", "<red>" + minutes + " Minute" + (minutes == 1 ? "" : "n"), 2500);
             p.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, PotionEffect.INFINITE_DURATION, 0, false, false, true));
             p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, PotionEffect.INFINITE_DURATION, 2, false, false, true));
-            p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, PotionEffect.INFINITE_DURATION, 0, false, false, true));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, PotionEffect.INFINITE_DURATION, 1, false, false, true));
         }
         info("<green>Fallschaden wurde deaktiviert!");
         info("<yellow>Die Schutzzeit hat begonnen!");
         info("Szenario: " + (scenario == Scenario.NONE ? "<red>" : "<yellow><hover:show_text:'" + scenario.text + "'>") + scenario.title);
     }
 
-    /** Recordings show 225 with six players and 150 with five; GommeHD only said that it follows the number of players. */
-    private int fightBorder() { return alive.size() >= 6 ? 225 : 150; }
     private void fight() {
         pvp = true; fallDamage = true;
         info("<yellow>Die Schutzzeit ist vorbei! Lasst die Kämpfe beginnen!");
         info("<red>Fallschaden ist nun aktiviert!");
         info("<yellow>Der Kampf beginnt!");
         for (Player p : players) U.sound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1f);
-        // The time follows the number of players as well: 15 minutes were seen with five and six, less for fewer is assumed.
-        enter(Phase.FIGHT, Math.max(1, type.opt("fightMinutes") * 60 * Math.min(5, alive.size()) / 5));
-        int from = fightBorder();
-        shrink(from, 10_000);
-        rate = (from - 15.) / Math.max(1, length - 60);
-        soon();
+        // GommeHD said that border and time follow the number of players, but every recording since the end of August 2023 shows 225 blocks and 15 minutes, with 3 to 11 players.
+        enter(Phase.FIGHT, Math.max(1, type.opt("fightMinutes")) * 60);
+        shrink(FIGHT_BORDER, 10_000);
+        rate = (FIGHT_BORDER - LAST_BORDER) / (length * .8); // evenly, from one minute after the start to two minutes before the end of the 15
         arenaSlot = Main.get().games.claimSlot(this);
         Build b = new Build();
         arena(b);
         World aw = Main.get().arenaWorld;
         b.run(aw, arenaSlot * 1024, arenaRadius + Scene.REACH, () -> { if (closed) Build.release(aw, arenaSlot * 1024, arenaRadius + Scene.REACH); else arenaReady = true; });
     }
-    /** Optional: start the deathmatch early once two teams are left. One of the recorded rounds did that, the others did not. */
+    /** Once a death leaves two teams, the deathmatch starts within a minute. Seen since October 2023; 0 turns it off. */
     private void soon() {
         int s = type.opt("duelSeconds");
         if (phase == Phase.FIGHT && s > 0 && livingTeams() == 2 && left > s) { left = s; info(phase.chat + " <yellow>" + s + "</yellow> Sekunden"); }
@@ -371,15 +374,32 @@ final class SpeedUhc extends Game {
         p.getInventory().clear(); // before anything else can drop or keep it
         int xp = Math.min(100, p.getLevel() * 7);
         if (xp > 0) w.spawn(l, ExperienceOrb.class, o -> o.setExperience(xp));
-        Block b = l.getBlock();
-        while (b.getY() > w.getMinHeight() + 1 && b.getRelative(0, -1, 0).isPassable() && !b.getRelative(0, -1, 0).isLiquid()) b = b.getRelative(0, -1, 0);
-        for (int i = 0; i < 6 && (graves.containsKey(b) || !b.isPassable()); i++) b = b.getRelative(0, 1, 0);
-        w.dropItem(b.getLocation().add(.5, 1.2, .5), head());
         Inventory inv = Bukkit.createInventory(null, 45, U.t("Kiste von " + p.getName()));
         inv.addItem(had);
+        w.dropItem(bury(p, inv).getLocation().add(.5, 1.2, .5), head());
+        buryPack(p);
+    }
+    private Block bury(Player p, Inventory inv) {
+        Block b = p.getLocation().getBlock();
+        while (b.getY() > w.getMinHeight() + 1 && b.getRelative(0, -1, 0).isPassable() && !b.getRelative(0, -1, 0).isLiquid()) b = b.getRelative(0, -1, 0);
+        for (int i = 0; i < 6 && (graves.containsKey(b) || !b.isPassable()); i++) b = b.getRelative(0, 1, 0);
         Grave g = new Grave(b, b.getBlockData(), inv, time + GRAVE_SECONDS);
         b.setType(ENDER_CHEST, false);
         graves.put(b, g);
+        return b;
+    }
+    /** The last one of a team also leaves the team inventory, if there is something in it. */
+    private void buryPack(Player p) {
+        if (alive.stream().anyMatch(o -> o != p && sameTeam(o, p))) return;
+        Inventory pack = packs.remove(team.get(p));
+        if (pack == null) return;
+        for (HumanEntity h : List.copyOf(pack.getViewers())) h.closeInventory();
+        if (!pack.isEmpty()) bury(p, pack);
+    }
+    /** /bp: 27 slots that a team shares. */
+    void backpack(Player p) {
+        if (!hasTeams()) { tell(p, "<red>Das Teaminventar gibt es nur in Teamrunden"); return; }
+        if (state == State.RUNNING && alive.contains(p)) p.openInventory(packs.computeIfAbsent(team.get(p), t -> Bukkit.createInventory(null, 27, U.t("Teaminventar"))));
     }
     private void remove(Grave g) {
         graves.remove(g.block);
@@ -448,7 +468,7 @@ final class SpeedUhc extends Game {
     @Override void prepareCraft(Player p, PrepareItemCraftEvent e) {
         ItemStack r = e.getInventory().getResult();
         if (r == null) return;
-        if (banned(r.getType())) e.getInventory().setResult(null);
+        if (banned(r.getType()) || scenario == Scenario.ENCHANTLESS && UhcDrops.isSharpening(e.getRecipe())) e.getInventory().setResult(null);
         else if (UhcDrops.isSharpening(e.getRecipe())) e.getInventory().setResult(p.getLevel() < 1 ? null : UhcDrops.sharpened(e.getInventory().getMatrix()));
         else e.getInventory().setResult(UhcDrops.tool(r));
     }
@@ -456,6 +476,9 @@ final class SpeedUhc extends Game {
         if (!UhcDrops.isSharpening(e.getRecipe())) return;
         if (p.getLevel() < 1) e.setCancelled(true); else p.setLevel(p.getLevel() - 1);
     }
+    /** Whether items may be enchanted at a table, or in an anvil (which is assumed). */
+    boolean enchantOk() { return scenario != Scenario.ENCHANTLESS; }
+    static void noEnchanting(Player p) { tell(p, "<red>Du kannst während diesem Szenario keine Items verzaubern!"); }
     /** No level II potions and no strength. */
     @Override boolean brewOk(BrewEvent e) {
         return e.getResults().stream().noneMatch(i -> i != null && i.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta m && m.getBasePotionType() != null
@@ -464,6 +487,11 @@ final class SpeedUhc extends Game {
     @Override void mobDeath(EntityDeathEvent e) { UhcDrops.mob(e); }
 
     // ---- display ----
+    @Override List<String> waitingBoard(Player p) {
+        List<String> l = new ArrayList<>(List.of("<white>Szenario", colored(count()), "", "<white>Spieler", "<yellow>" + players.size() + "/" + max));
+        if (state == State.STARTING) l.addAll(List.of("", "<white>Startet in", "<aqua>%02d:%02d".formatted(countdown / 60, countdown % 60)));
+        return l;
+    }
     @Override void onTick() {
         if (Bukkit.getCurrentTick() % 10 != 0) return;
         for (Player v : players) Board.fighters(v, alive, p -> hasTeams() ? color(team.get(p)) : NamedTextColor.GREEN, p -> kills.getOrDefault(p, 0));
@@ -472,14 +500,17 @@ final class SpeedUhc extends Game {
     @Override List<String> board(Player p) {
         if (state != State.RUNNING) return null;
         List<String> l = new ArrayList<>();
-        if (!hasTeams()) { l.add("<white>Spieler"); l.add("<green>" + alive.size()); l.add(""); }
+        l.add("<white>Spieler"); l.add("<green>" + alive.size()); l.add("");
         l.add("<white>" + phase.board); l.add("<aqua>%02d:%02d".formatted(left / 60, left % 60)); l.add("");
         if (phase == Phase.FARM || phase == Phase.FIGHT) { int b = (int) Math.ceil(border); l.add("<white>Border"); l.add("<yellow>+" + b + " -" + b); l.add(""); }
-        l.add("<white>Kills"); l.add("<green>" + kills.getOrDefault(p, 0)); l.add("");
-        if (hasTeams()) { l.add("<white>Team-Kills"); l.add("<green>" + players.stream().filter(o -> team.containsKey(p) && sameTeam(p, o)).mapToInt(o -> kills.getOrDefault(o, 0)).sum()); l.add(""); }
-        l.add("<white>Szenario"); l.add((scenario == Scenario.NONE ? "<red>" : "<yellow>") + scenario.title);
+        int own = kills.getOrDefault(p, 0);
+        if (hasTeams()) { l.add("<white>Kills / Teamkills"); l.add("<green>" + own + " <gray>(" + players.stream().filter(o -> team.containsKey(p) && sameTeam(p, o)).mapToInt(o -> kills.getOrDefault(o, 0)).sum() + ")"); }
+        else { l.add("<white>Kills"); l.add("<green>" + own); }
+        l.add("");
+        l.add("<white>Szenario"); l.add(colored(scenario));
         return l;
     }
+    private static String colored(Scenario s) { return (s == Scenario.NONE ? "<red>" : "<yellow>") + s.title; }
 
     @Override void spectate(Player p) {
         super.spectate(p);

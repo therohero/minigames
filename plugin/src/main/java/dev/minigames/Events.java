@@ -228,10 +228,17 @@ final class Events implements Listener {
     @EventHandler public void prepareCraft(PrepareItemCraftEvent e) {
         if (!(e.getView().getPlayer() instanceof Player p)) return;
         Game g = of(p);
-        if (UhcDrops.isSharpening(e.getRecipe()) && !(g instanceof SpeedUhc)) e.getInventory().setResult(null);
+        if (UhcDrops.isOwn(e.getRecipe()) && !(g instanceof SpeedUhc)) e.getInventory().setResult(null);
         if (playing(g, p)) g.prepareCraft(p, e);
     }
-    @EventHandler public void crafter(CrafterCraftEvent e) { if (UhcDrops.isSharpening(e.getRecipe())) e.setCancelled(true); }
+    @EventHandler public void crafter(CrafterCraftEvent e) { if (UhcDrops.isOwn(e.getRecipe())) e.setCancelled(true); }
+    @EventHandler(ignoreCancelled = true) public void enchant(org.bukkit.event.enchantment.EnchantItemEvent e) {
+        if (of(e.getEnchanter()) instanceof SpeedUhc g && !g.enchantOk()) { e.setCancelled(true); SpeedUhc.noEnchanting(e.getEnchanter()); }
+    }
+    @EventHandler public void anvil(PrepareAnvilEvent e) {
+        ItemStack from = e.getInventory().getFirstItem(), to = e.getResult();
+        if (e.getView().getPlayer() instanceof Player p && of(p) instanceof SpeedUhc g && !g.enchantOk() && from != null && to != null && !to.getEnchantments().equals(from.getEnchantments())) e.setResult(null);
+    }
     @EventHandler(ignoreCancelled = true) public void brew(BrewEvent e) { if (main.games.at(e.getBlock().getLocation()) instanceof Game g && !g.brewOk(e)) e.setCancelled(true); }
     @EventHandler public void swap(PlayerSwapHandItemsEvent e) { if (of(e.getPlayer()) == null && !main.lobby.editing.containsKey(e.getPlayer()) && !admin(e.getPlayer())) e.setCancelled(true); }
     @EventHandler public void bedEnter(PlayerBedEnterEvent e) { if (!(of(e.getPlayer()) instanceof Manhunt h && playing(h, e.getPlayer()))) e.setCancelled(true); }

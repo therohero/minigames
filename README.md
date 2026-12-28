@@ -24,7 +24,7 @@ restart the server. A file with the name of a built-in map replaces it.
 SpeedUHC is a rebuild of GommeHD's mode as it was in 2023. Farm for 14 minutes without PvP: ores drop smelted and doubled, whole trees fall and
 drop apples, wooden tools come out as iron, and a diamond sword alone in the crafting grid gets Sharpness I for one level. Then everyone is
 teleported together and fights inside a closing border. Health only comes back through golden apples, golden heads and potions. After 15 minutes the rest
-meet in a deathmatch arena. Players vote for a scenario while waiting. With few players you may want shorter times, set on the panel's Games page.
+meet in a deathmatch arena. Players vote for a scenario while waiting: Fireless, Enchantless, Shieldless, Vein Miner, Bowless or none. In Duo, `/bp` opens the team inventory. With few players you may want shorter times, set on the panel's Games page.
 
 In Manhunt a random runner has one life to beat the Ender Dragon. The hunters get a tracking compass, start 30 seconds later and respawn when they die.
 Each match creates its own Overworld, Nether and End and deletes them afterwards.

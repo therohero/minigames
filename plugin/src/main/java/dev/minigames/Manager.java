@@ -39,9 +39,9 @@ final class Manager {
         reg(new GameType("deathswap", "Death Swap", Material.ENDER_PEARL, "Trade places, leave a trap behind", 2, 10, DeathSwap::new,
                 "swapSeconds", 300, "maxMinutes", 60));
         reg(new GameType("speeduhc_solo", "SpeedUHC Solo", Material.GOLDEN_APPLE, "Farm for 14 minutes, then fight inside a closing border", 2, 16, SpeedUhc::new,
-                "farmMinutes", 14, "fightMinutes", 15, "deathmatchMinutes", 11, "duelSeconds", 0, "netherStructures", 24));
+                "farmMinutes", 14, "fightMinutes", 15, "deathmatchMinutes", 11, "duelSeconds", 60, "netherStructures", 24));
         reg(new GameType("speeduhc_duo", "SpeedUHC Duo", Material.GOLDEN_APPLE, "Teams of two: farm for 14 minutes, then fight inside a closing border", 4, 16, SpeedUhc::new,
-                "teams", 8, "teamSize", 2, "farmMinutes", 14, "fightMinutes", 15, "deathmatchMinutes", 11, "duelSeconds", 0, "netherStructures", 24));
+                "teams", 8, "teamSize", 2, "farmMinutes", 14, "fightMinutes", 15, "deathmatchMinutes", 11, "duelSeconds", 60, "netherStructures", 24));
         reg(new GameType("manhunt", "Manhunt", Material.COMPASS, "Beat the dragon while hunters chase you", 2, 10, Manhunt::new,
                 "runners", 1, "headStartSeconds", 30));
         reg(new GameType("oitc", "One in the Chamber", Material.ARROW, "One arrow, one kill", 2, 12, t -> new ArenaFfa(t, false), "killsToWin", 15));

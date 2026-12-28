@@ -80,6 +80,8 @@ abstract class Game {
     List<String> lines(Player p) { return List.of("<white>Alive: <green>" + alive.size(), "<white>Kills: <green>" + kills.getOrDefault(p, 0)); }
     /** The whole sidebar of a running match, or null for the usual clock followed by {@link #lines}. */
     List<String> board(Player p) { return null; }
+    /** Like board, but before the match starts. */
+    List<String> waitingBoard(Player p) { return null; }
     String label() { return type.name; }
 
     Location at(double x, double y, double z) { return new Location(w, ox + x, y, z); }
@@ -265,7 +267,7 @@ abstract class Game {
     }
 
     private void drawBoard(Player p) {
-        List<String> own = state.ordinal() < State.RUNNING.ordinal() ? null : board(p);
+        List<String> own = state.ordinal() < State.RUNNING.ordinal() ? waitingBoard(p) : board(p);
         if (own != null) { Board.update(p, "<gradient:#ffb347:#ff5e62><bold>" + label().toUpperCase(), own); return; }
         List<String> l = new ArrayList<>();
         l.add("<dark_gray>" + (state == State.RUNNING ? U.clock(time) : state.name().toLowerCase()) + " #" + id);

@@ -15,7 +15,7 @@ import static org.bukkit.Material.*;
 
 /** What makes SpeedUHC fast: smelted and doubled ores, falling trees, cooked meat and better tools. Chances are assumed, GommeHD never published them. */
 final class UhcDrops {
-    private static final NamespacedKey SHARPEN = new NamespacedKey("minigames", "uhc_sharpness"), POWER = new NamespacedKey("minigames", "uhc_power");
+    private static final NamespacedKey SHARPEN = new NamespacedKey("minigames", "uhc_sharpness"), POWER = new NamespacedKey("minigames", "uhc_power"), BOOKS = new NamespacedKey("minigames", "uhc_book");
     private static final double APPLE = .05, GOLDEN_APPLE_CHANCE = .006, WHEAT_CHANCE = .15;
     private static final int[][] NEAR = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
@@ -144,12 +144,16 @@ final class UhcDrops {
     static void register() {
         recipe(SHARPEN, DIAMOND_SWORD, Enchantment.SHARPNESS);
         recipe(POWER, BOW, Enchantment.POWER);
+        Bukkit.removeRecipe(BOOKS);
+        Bukkit.addRecipe(new ShapelessRecipe(BOOKS, U.of(BOOK)).addIngredient(2, ENCHANTED_BOOK)); // two enchanted books make a plain one
     }
     private static void recipe(NamespacedKey k, Material m, Enchantment e) {
         Bukkit.removeRecipe(k);
         Bukkit.addRecipe(new ShapelessRecipe(k, U.ench(U.of(m), e, 1)).addIngredient(m));
     }
     static boolean isSharpening(Recipe r) { return r instanceof ShapelessRecipe s && (s.getKey().equals(SHARPEN) || s.getKey().equals(POWER)); }
+    /** Recipes that exist only in SpeedUHC. */
+    static boolean isOwn(Recipe r) { return isSharpening(r) || r instanceof ShapelessRecipe s && s.getKey().equals(BOOKS); }
     static ItemStack sharpened(ItemStack[] grid) {
         for (ItemStack i : grid) if (i != null && !i.isEmpty()) {
             Enchantment e = i.getType() == BOW ? Enchantment.POWER : Enchantment.SHARPNESS;

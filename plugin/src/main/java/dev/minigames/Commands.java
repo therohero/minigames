@@ -44,6 +44,7 @@ final class Commands implements TabExecutor {
                 Game g = to == null ? null : main.games.of(to);
                 if (g == null || g.state != Game.State.RUNNING) U.msg(p, "<red>That player is not in a running game."); else if (g.players.contains(p)) U.msg(p, "<red>You are already in that game."); else main.games.spectate(p, g);
             }
+            case "bp" -> { if (main.games.of(p) instanceof SpeedUhc g) g.backpack(p); else U.msg(p, "<red>There is a team inventory only in SpeedUHC Duo."); }
             case "party" -> main.parties.command(p, a);
             case "stats" -> main.lobby.stats(p);
             case "kitroom" -> main.lobby.kitRoom(p, a.length > 0 ? a[0].toLowerCase() : null);
