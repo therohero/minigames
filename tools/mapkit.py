@@ -638,13 +638,13 @@ def well(stone, wood, roof):
     return m
 
 
-def under(m, share, seed, lights=('lantern',), roots=('hanging_roots', 'cave_vines')):
+def under(m, share, seed, lights=('lantern',), roots=('hanging_roots', 'cave_vines'), high=60):
     """Chains with lanterns and roots below the islands."""
     low = {}
     for x, y, z in m.b: low[x, z] = min(y, low.get((x, z), 999))
     for (x, z), y in sorted(low.items()):
         v = hash01(x, z, seed)
-        if v > share or any(t in m.get(x, y, z) for t in THIN) or y > 60: continue
+        if v > share or any(t in m.get(x, y, z) for t in THIN) or y > high: continue
         if v < share * .22:
             n = 1 + int(hash01(z, x, seed) * 4)
             for q in range(1, n + 1): m.set(x, y - q, z, 'iron_chain', axis='y')
@@ -717,9 +717,6 @@ def garden(kinds, rim='spruce_trapdoor'):
             for z in (-1, 0, 1): m.set(x, 0, z, 'moss_block'); m.set(x, 1, z, kinds[(x * 2 + z + 3) % len(kinds)])
         for k in (-1, 0, 1): m.set(-2, 1, k, rim, facing='west', open='true', half='bottom'); m.set(2, 1, k, rim, facing='east', open='true', half='bottom'); m.set(k, 1, -2, rim, facing='north', open='true', half='bottom'); m.set(k, 1, 2, rim, facing='south', open='true', half='bottom')
     return make
-def boulder(*k):
-    def make(m): m.ball(0, 1, 0, 1.7, 1.4, 1.5, list(k)); m.set(1, 1, 1, k[-1]); m.set(-1, 1, -1, k[0])
-    return make
 def bush(*k):
     def make(m): m.set(0, 1, 0, k[0]); m.set(1, 1, 0, k[-1]); m.set(0, 1, 1, k[-1]); m.set(0, 2, 0, k[0])
     return make
@@ -732,3 +729,280 @@ def boat(kind):
     return make
 
 
+# ---- detail: relief, greenery and props that look for a free place themselves ----
+def scatter(m, g, props, n, seed, on=('grass_block', 'moss_block'), gap=1, within=None, out=None):
+    """Puts up to n props on level, free ground, away from the starts and from everything that already stands there."""
+    done, made = 0, {}
+    spots = []
+    for x, z in sorted(g, key=lambda p: (hash01(p[0], p[1], seed), p)):
+        if done == n: break
+        y, turn = g[x, z], int(hash01(z, x, seed) * 4)
+        if m.get(x, y, z) not in on or m.get(x, y + 1, z) or within and not within(x, z): continue
+        for k in range(len(props)):
+            make = props[(done + k) % len(props)]
+            if (make, turn) not in made:
+                o, t = Map(), Map()
+                make(o); t.stamp(o, 0, 0, turn)
+                foot = {(a, c) for a, _, c in t.b}
+                made[make, turn] = t, foot, {(a + i, c + j) for a, c in foot for i in range(-gap, gap + 1) for j in range(-gap, gap + 1)}, max(b for _, b, _ in t.b)
+            t, foot, near, high = made[make, turn]
+            low = [(x + a, z + c) for a, c in foot if g.get((x + a, z + c)) == y - 1]  # on a gentle slope the ground is filled up
+            if len(low) > len(foot) / 2 or any(g.get((x + a, z + c)) not in (y, y - 1) or m.get(x + a, g[x + a, z + c], z + c) not in on for a, c in foot): continue
+            if any(m.get(a, y, c) for a, c in low): continue
+            if any(abs(x + a - i) < 3 and abs(z + c - j) < 3 for a, c in foot for i, _, j in m.seats): continue
+            if any((x + a, z + c) in spots for a, c in near) or any(m.get(x + a, y + q, z + c) for a, c in near for q in range(1, high + 2)): continue
+            for a, c in low: (out or m).set(a, y, c, m.get(a, y - 1, c))
+            (out or m).put(t, x, y, z)
+            spots += [(x + a, z + c) for a, c in foot]
+            done += 1
+            break
+    return done
+
+
+def patches(m, g, kinds, seed, size=3.2, level=.3, on=('grass_block', 'moss_block')):
+    """Drifts of one kind of flower each."""
+    for (x, z), y in sorted(g.items()):
+        if noise(x, 0, z, size, seed) < level or hash01(x, z, seed) < .35 or m.get(x, y, z) not in on or m.get(x, y + 1, z): continue
+        k = kinds[int((noise(x, 0, z, size * 3, seed + 1) * .5 + .5) * len(kinds) * .999)]
+        if k in TALL: m.set(x, y + 1, z, k, half='lower'); m.set(x, y + 2, z, k, half='upper')
+        elif k in ('pink_petals', 'wildflowers'): m.set(x, y + 1, z, k, flower_amount=1 + int(hash01(z, x, 5) * 4), facing=list(DIRS)[int(hash01(x, z, 6) * 4)])
+        else: m.set(x, y + 1, z, k)
+
+
+def fringe(m, g, kinds, seed, level=.05, drop=4):
+    """Leaves and turf that spill over the rim in some places."""
+    for (x, z), y in sorted(g.items()):
+        v = noise(x, 0, z, 4, seed)
+        if v < level or m.get(x, y, z) is None: continue
+        for i, j in DIRS.values():
+            if (x + i, z + j) in g: continue
+            for q in range(1 + int((v - level) * drop * 2.2 * hash01(x + i, z + j, seed) + .5)):
+                if m.get(x + i, y - q, z + j): break
+                m.set(x + i, y - q, z + j, pick(kinds, x + i, y - q, z + j))
+
+
+def relief(m, mats, mat, high, seed, level=.3):
+    """Ledges and ribs on bare cliffs below the height high, so that they are not smooth walls."""
+    new = {}
+    for (x, y, z), (n, _) in m.b.items():
+        if n not in mats or y > high or any(m.get(x, y + q, z) is None for q in (1, 2, 3)): continue
+        for i, j in DIRS.values():
+            p = (x + i, y, z + j)
+            if p in m.b or p in m.cuts: continue
+            if noise(p[0], y * 2.4, p[2], 6, seed) > level or noise(p[0], y * .3, p[2], 2.6, seed + 1) > level + .12: new[p] = (pick(mat, *p), ())
+    m.b.update(new)
+
+
+def flags(m, a, b, colors, sag=1.5):
+    """A rope from a to b with small coloured pennants."""
+    n = round(max(abs(b[0] - a[0]), abs(b[2] - a[2])))
+    axis = 'x' if abs(b[0] - a[0]) >= abs(b[2] - a[2]) else 'z'
+    for i in range(1, n):
+        t = i / n
+        x, y, z = a[0] + (b[0] - a[0]) * t, round(a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t)), a[2] + (b[2] - a[2]) * t
+        m.free(x, y, z, 'iron_chain', axis=axis)
+        if i % 2: m.free(x, y - 1, z, colors[i // 2 % len(colors)] + '_stained_glass_pane')
+
+
+def flap(m, x, y, z, wood, out): m.set(x, y, z, wood + '_trapdoor', facing=out, open='true', half='bottom')
+def crate(m, x, y, z, wood, sides=tuple(DIRS)):
+    """A box with a lid; it only looks like one, so nobody takes it for loot."""
+    m.set(x, y, z, 'stripped_' + wood + '_wood')
+    for d in sides: m.get(x + DIRS[d][0], y, z + DIRS[d][1]) or flap(m, x + DIRS[d][0], y, z + DIRS[d][1], wood, d)
+def crates(wood='spruce', top='hay_block'):
+    def make(m): crate(m, 0, 1, 0, wood, ('west', 'north')); crate(m, 1, 1, 0, wood, ('east',)); m.set(0, 1, 1, top); m.set(1, 1, 1, 'decorated_pot'); m.set(0, 2, 0, wood + '_slab', type='bottom')
+    return make
+def rock(*k):
+    def make(m): m.ball(0, 1, 0, 1.6, 1.3, 1.4, list(k), lambda x, y, z: y > 0); m.set(1, 1, 1, k[-1] + '_slab' if k[-1] in ('andesite', 'mossy_cobblestone', 'cobblestone', 'stone', 'granite') else k[-1]); m.set(-2, 1, 0, k[0])
+    return make
+def pebbles(kind):
+    def make(m): m.set(0, 1, 0, kind); m.stairs(1, 1, 0, kind, 'west'); m.slab(0, 1, 1, kind); m.slab(-1, 1, -1, kind)
+    return make
+def trunk(wood, cap='brown_mushroom'):
+    """A fallen trunk with moss and a stump beside it."""
+    def make(m):
+        for x in range(-2, 3): m.set(x, 1, 0, wood + '_log', axis='x'); x % 2 and m.set(x, 2, 0, 'moss_carpet')
+        m.set(0, 2, 0, cap); m.set(3, 1, 0, 'stripped_' + wood + '_log', axis='x'); m.set(1, 1, 1, wood + '_log', axis='z'); m.set(-4, 1, 1, wood + '_wood'); m.set(-4, 2, 1, 'moss_carpet')
+    return make
+def stump(wood, cap='red_mushroom'):
+    def make(m):
+        m.set(0, 1, 0, 'stripped_' + wood + '_log', axis='y'); m.set(0, 2, 0, cap)
+        for d, (x, z) in DIRS.items(): m.set(x, 1, z, wood + '_stairs', facing=BACK[d]) if d != 'south' else m.slab(x, 1, z, wood)
+    return make
+def lamp(wood, light='lantern'):
+    """A post with an arm that a light hangs from."""
+    def make(m): m.set(0, 1, 0, 'stripped_' + wood + '_log', axis='y'); m.box(0, 2, 0, 0, 4, 0, wood + '_fence'); m.set(-1, 4, 0, wood + '_fence'); m.set(-1, 3, 0, light, hanging='true'); m.slab(0, 5, 0, wood); flap(m, 1, 1, 0, wood, 'east')
+    return make
+def signpost(wood):
+    def make(m): m.box(0, 1, 0, 0, 3, 0, wood + '_fence'); m.set(0, 4, 0, wood + '_planks'); flap(m, -1, 4, 0, wood, 'west'); flap(m, 0, 4, 1, wood, 'south'); m.set(0, 5, 0, 'lantern', hanging='false'); m.slab(1, 1, 0, 'mossy_cobblestone')
+    return make
+def bench(wood):
+    def make(m):
+        for z in (0, 1): m.set(0, 1, z, wood + '_stairs', facing='east')
+        flap(m, 0, 1, -1, wood, 'north'); flap(m, 0, 1, 2, wood, 'south')
+    return make
+def railing(wood, light='lantern'):
+    def make(m): [m.set(0, 1, z, wood + '_fence') for z in range(-2, 3)]; m.set(0, 1, -2, wood + '_log', axis='y'); m.set(0, 1, 2, wood + '_log', axis='y'); m.set(0, 2, 2, light, hanging='false'); m.slab(0, 2, -2, wood)
+    return make
+def cart(wood, *load):
+    def make(m):
+        for x in (0, 1, 2): m.slab(x, 1, 0, wood, 'top'); m.slab(x, 1, 1, wood, 'top'); m.set(x, 2, x % 2, load[x % len(load)])
+        for z, d in ((-1, 'north'), (2, 'south')): m.set(1, 1, z, 'dark_oak_trapdoor', facing=d, open='true', half='bottom')
+        for z in (0, 1): m.set(-1, 1, z, wood + '_fence')
+    return make
+def leafball(*leaves):
+    """A clipped tree in a box."""
+    def make(m):
+        m.set(0, 1, 0, 'rooted_dirt'); m.box(0, 2, 0, 0, 3, 0, 'oak_fence'); m.ball(0, 4.5, 0, 1.5, 1.6, 1.5, list(leaves))
+        for d, (x, z) in DIRS.items(): flap(m, x, 1, z, 'spruce', d)
+    return make
+def hive(m): m.box(0, 1, 0, 0, 2, 0, 'oak_fence'); m.set(0, 3, 0, 'beehive', facing='west'); m.slab(0, 4, 0, 'spruce'); m.set(0, 1, 1, 'honeycomb_block'); m.slab(0, 2, 1, 'oak')
+def toadstools(m):
+    for x, z, h, k in ((0, 0, 3, 'red'), (2, 1, 1, 'brown'), (-1, 2, 1, 'red')):
+        m.box(x, 1, z, x, h, z, 'mushroom_stem'); m.set(x, h + 1, z, k + '_mushroom_block')
+        if h > 1: [m.set(x + i, h + 1, z + j, k + '_mushroom_block') for i, j in DIRS.values()]
+def dripleaves(m):
+    for x, z, h in ((0, 0, 3), (1, 1, 2), (-1, 1, 1)):
+        for q in range(1, h): m.set(x, q, z, 'big_dripleaf_stem', facing='west')
+        m.set(x, h, z, 'big_dripleaf', facing='west', tilt='none')
+def canes(m):
+    for i, (x, z, h) in enumerate(((0, 0, 7), (1, 0, 5), (0, 1, 6), (-1, 1, 4), (1, 2, 5))):
+        for q in range(1, h + 1): m.set(x, q, z, 'bamboo', age=1, stage=0, leaves='large' if q > h - 2 else 'small' if q == h - 2 else 'none')
+def idol(m):
+    """The head of a forgotten god, half sunk into the ground."""
+    m.box(0, 1, -1, 1, 4, 1, ['mossy_stone_bricks', 'stone_bricks', 'mossy_cobblestone']); m.set(-1, 1, 0, 'mossy_stone_brick_stairs', facing='east', half='top'); m.set(-1, 2, 0, 'stone_brick_wall')
+    for z in (-1, 1): m.set(0, 3, z, 'chiseled_stone_bricks'); m.set(-1, 3, z, 'polished_blackstone_button', face='wall', facing='west', powered='false'); m.set(0, 5, z, 'mossy_stone_brick_stairs', facing='east'); m.set(0, 2, 2 * z, 'stone_brick_stairs', facing='north' if z > 0 else 'south', half='top')
+    m.set(-1, 4, 0, 'mossy_stone_brick_slab', type='bottom'); m.set(0, 5, 0, 'chiseled_stone_bricks'); m.set(0, 6, 0, 'mossy_stone_brick_slab', type='bottom'); m.set(1, 5, 0, 'moss_carpet')
+def ruin(h, *k):
+    """A broken column; its upper half lies beside it."""
+    def make(m):
+        m.box(0, 1, 0, 0, h, 0, k[0]); m.set(0, h + 1, 0, k[1] + '_slab', type='bottom')
+        for d, (x, z) in DIRS.items(): m.set(x, 1, z, k[1] + '_stairs', facing=BACK[d])
+        for z in (0, 1): m.set(3, 1, z, k[0])
+        m.set(3, 1, 2, k[1] + '_stairs', facing='north'); m.slab(2, 1, 1, k[1])
+    return make
+def cairn(m): m.box(0, 1, 0, 1, 1, 1, ['cobblestone', 'mossy_cobblestone', 'andesite']); m.set(0, 2, 0, 'andesite'); m.slab(1, 2, 1, 'cobblestone'); m.set(0, 3, 0, 'cobblestone_wall'); m.stairs(-1, 1, 0, 'cobblestone', 'east'); m.slab(2, 1, 1, 'andesite')
+def rack(m):
+    """Hay for the goats, with a trough."""
+    for z in (0, 3): m.box(0, 1, z, 0, 2, z, 'spruce_fence')
+    for z in (1, 2): m.set(0, 1, z, 'hay_block', axis='x'); m.set(0, 2, z, 'spruce_trapdoor', facing='west', open='false', half='bottom')
+    m.set(-2, 1, 1, 'water_cauldron', level=3); m.set(-2, 1, 2, 'spruce_stairs', facing='east', half='top')
+def burrow(m):
+    m.ball(1, .6, 0, 2.4, 2.1, 2.3, ['coarse_dirt', 'grass_block', 'moss_block'], lambda x, y, z: y > 0)
+    m.set(-1, 1, 0, 'air'); m.set(0, 1, 0, 'black_terracotta'); m.set(-1, 2, 0, 'spruce_slab', type='bottom'); m.set(-1, 1, -1, 'mossy_cobblestone'); m.set(-1, 1, 1, 'spruce_log', axis='y')
+def cub(m):
+    """A small fox that sits and looks west."""
+    m.set(0, 1, 0, 'orange_terracotta'); m.set(1, 1, 0, 'orange_terracotta'); m.set(0, 2, 0, 'orange_concrete'); m.set(-1, 2, 0, 'smooth_quartz_slab', type='bottom'); m.set(0, 1, 1, 'black_terracotta'); m.set(2, 1, 0, 'acacia_slab', type='bottom'); m.set(3, 1, 0, 'smooth_quartz_slab', type='bottom')
+    for z in (-1, 1): m.set(0, 2, z, 'polished_blackstone_button', face='wall', facing='north' if z < 0 else 'south', powered='false')
+    m.set(0, 3, 0, 'acacia_trapdoor', facing='west', open='true', half='bottom')
+def tent(color, wood='spruce'):
+    """A small ridge tent."""
+    def make(m):
+        for x in range(0, 4):
+            m.set(x, 1, -1, color + '_wool'); m.set(x, 1, 1, color + '_wool'); m.set(x, 2, 0, color + '_wool'); m.set(x, 2, -1, wood + '_slab', type='bottom'); m.set(x, 2, 1, wood + '_slab', type='bottom')
+        m.set(3, 1, 0, color + '_wool'); m.set(1, 1, 0, 'white_carpet'); m.set(2, 1, 0, color + '_carpet'); m.set(-1, 1, 0, wood + '_fence'); m.set(-1, 2, 0, 'lantern', hanging='false')
+    return make
+def car(paint, along=5):
+    def make(m):
+        for x in range(0, along):
+            for z in (0, 1, 2): m.set(x, 1, z, paint if z == 1 or x not in (1, along - 2) else 'black_concrete')
+        for x in range(1, along - 1):
+            for z in (0, 1, 2): m.set(x, 2, z, 'tinted_glass')
+        for z in (0, 2): m.set(-1, 1, z, 'polished_blackstone_button', face='wall', facing='west', powered='false'); m.set(along, 1, z, 'crimson_button', face='wall', facing='east', powered='false')
+        m.set(0, 2, 1, 'smooth_stone_slab', type='bottom'); m.set(along - 1, 2, 1, 'smooth_stone_slab', type='bottom')
+        for x in range(1, along - 1): m.set(x, 3, 1, 'smooth_stone_slab', type='bottom')
+    return make
+def parasol(a, b):
+    """A cafe table under a parasol with two chairs."""
+    def make(m):
+        m.box(0, 1, 0, 0, 3, 0, 'birch_fence'); m.slab(0, 5, 0, 'smooth_quartz')
+        for x in (-1, 0, 1):
+            for z in (-1, 0, 1): (x or z) and m.slab(x, 4, z, a if (x + z) % 2 else b)
+        m.set(0, 1, 1, 'smooth_quartz_slab', type='top'); m.set(0, 2, 1, 'flower_pot'); m.stairs(-1, 1, 1, 'birch', 'west'); m.stairs(1, 1, 1, 'birch', 'east')
+        m.set(0, 4, 0, 'smooth_quartz')
+    return make
+def lounger(m): m.stairs(0, 1, 0, 'smooth_quartz', 'east'); m.slab(-1, 1, 0, 'smooth_quartz'); m.slab(-2, 1, 0, 'smooth_quartz'); m.stairs(0, 1, 2, 'smooth_quartz', 'east'); m.slab(-1, 1, 2, 'smooth_quartz'); m.slab(-2, 1, 2, 'smooth_quartz'); m.set(0, 1, 1, 'birch_planks'); m.set(0, 2, 1, 'potted_bamboo')
+def planter(*plants):
+    """A stone box with greenery and a light at each end."""
+    def make(m):
+        for z in range(-1, 2):
+            m.set(0, 1, z, 'grass_block'); m.set(0, 2, z, plants[(z + 1) % len(plants)])
+            m.set(-1, 1, z, 'smooth_quartz_stairs', facing='east'); m.set(1, 1, z, 'smooth_quartz_stairs', facing='west')
+        for z in (-2, 2): m.set(0, 1, z, 'sea_lantern'); m.slab(0, 2, z, 'smooth_stone')
+    return make
+def sculpture(m):
+    """Two copper rings on a plinth."""
+    m.box(0, 1, 0, 0, 2, 0, 'polished_deepslate')
+    for d, (x, z) in DIRS.items(): m.set(x, 1, z, 'polished_deepslate_stairs', facing=BACK[d])
+    for i in range(24): w = i * math.pi / 12; m.set(0, 5 + 2.2 * math.sin(w), 2.2 * math.cos(w), 'waxed_copper_block'); m.set(1.3 * math.cos(w), 5 + 1.3 * math.sin(w), 0, 'waxed_oxidized_cut_copper')
+def kiosk(cloth, *goods):
+    def make(m):
+        for z in (-1, 0, 1): m.set(-1, 1, z, 'smooth_quartz'); m.set(1, 1, z, 'smooth_quartz'); m.set(1, 2, z, 'bookshelf'); m.set(1, 3, z, 'white_concrete')
+        m.set(-1, 2, -1, goods[0]); m.set(-1, 2, 1, goods[-1])
+        for x in (-1, 1):
+            for z in (-2, 2): m.box(x, 1, z, x, 3, z, 'birch_fence')
+        for x in range(-2, 3):
+            for z in range(-2, 3): m.set(x, 4, z, (cloth if z % 2 else 'white') + '_concrete') if abs(x) < 2 else m.set(x, 4, z, 'smooth_quartz_slab', type='bottom') if x < 0 else None
+        m.set(0, 3, 0, 'lantern', hanging='true')
+    return make
+def tiki(m):
+    """A beach shelter with a roof of palm leaves."""
+    for x in (-1, 2):
+        for z in (-1, 2): m.box(x, 1, z, x, 3, z, 'stripped_jungle_log')
+    for x in range(-2, 4):
+        for z in range(-2, 4): m.set(x, 4, z, 'bamboo_mosaic_slab' if (x + z) % 2 else 'jungle_slab', type='bottom')
+    m.box(-1, 5, -1, 2, 5, 2, 'bamboo_mosaic_slab', type='bottom'); m.box(0, 4, 0, 1, 4, 1, 'bamboo_planks'); m.set(0, 3, 0, 'lantern', hanging='true')
+    m.set(2, 1, 0, 'jungle_stairs', facing='west', half='top'); m.set(2, 1, 1, 'jungle_stairs', facing='west', half='top'); m.set(2, 2, 1, 'melon'); m.set(0, 1, 1, 'jungle_stairs', facing='west'); m.set(1, 1, -1, 'jungle_fence')
+def castle(m):
+    """A sand castle."""
+    for x in (0, 2):
+        for z in (0, 2): m.set(x, 1, z, 'smooth_sandstone'); m.set(x, 2, z, 'sandstone_wall')
+    m.set(1, 1, 0, 'sandstone_slab', type='bottom'); m.set(1, 1, 2, 'sandstone_slab', type='bottom'); m.set(2, 1, 1, 'sandstone_slab', type='bottom'); m.set(1, 1, 1, 'cut_sandstone'); m.set(1, 2, 1, 'smooth_sandstone_slab', type='bottom')
+def crab(m):
+    m.set(0, 1, 0, 'red_terracotta')
+    for z in (-1, 1): m.set(0, 1, z, 'mangrove_slab', type='bottom'); m.set(-1, 1, z * 2, 'mangrove_stairs', facing='east'); m.set(0, 1, 2 * z, 'mangrove_slab', type='bottom'); m.set(1, 1, z, 'mangrove_trapdoor', facing='east', open='false', half='bottom')
+    m.set(-1, 1, 0, 'polished_blackstone_button', face='wall', facing='west', powered='false')
+def nets(m):
+    """Fishing nets that dry on a frame."""
+    for z in (0, 4): m.box(0, 1, z, 0, 3, z, 'stripped_spruce_log')
+    m.box(0, 4, 0, 0, 4, 4, 'spruce_slab', type='bottom'); m.box(0, 2, 1, 0, 3, 3, 'iron_bars'); m.set(0, 1, 2, 'iron_bars'); m.set(1, 1, 1, 'dried_kelp_block'); m.set(1, 1, 3, 'composter')
+def torch(m): m.box(0, 1, 0, 0, 2, 0, 'stripped_oak_log'); m.set(0, 3, 0, 'campfire', lit='true'); [m.set(x, 3, z, 'oak_trapdoor', facing=d, open='true', half='bottom') for d, (x, z) in DIRS.items()]
+def shot(m):
+    """A heap of cannonballs and a powder keg."""
+    m.set(0, 1, 0, 'polished_blackstone'); m.set(1, 1, 0, 'polished_blackstone'); m.set(0, 1, 1, 'polished_blackstone'); m.slab(1, 1, 1, 'polished_blackstone'); m.slab(0, 2, 0, 'polished_blackstone'); m.set(-1, 1, 0, 'composter')
+def mess(m):
+    """A table with stools."""
+    for z in (0, 1, 2): m.set(0, 1, z, 'spruce_stairs' if z != 1 else 'spruce_slab', **(dict(facing='south' if z == 0 else 'north', half='top') if z != 1 else {'type': 'top'}))
+    m.set(0, 2, 0, 'candle', lit='true', candles=3); m.set(0, 2, 2, 'flower_pot'); m.set(0, 2, 1, 'cake')
+    for z in (0, 2): m.set(-1, 1, z, 'oak_stairs', facing='west'); m.set(1, 1, z, 'oak_stairs', facing='east')
+def ropes(m): m.set(0, 1, 0, 'stripped_oak_log', axis='y'); m.set(0, 2, 0, 'brown_carpet'); [m.set(x, 1, z, 'spruce_trapdoor', facing=d, open='false', half='bottom') for d, (x, z) in DIRS.items()]
+def pots(m): m.set(0, 1, 0, 'decorated_pot'); m.set(1, 1, 0, 'red_terracotta'); m.set(1, 2, 0, 'orange_carpet'); m.set(0, 1, 1, 'decorated_pot'); m.set(-1, 1, 1, 'flower_pot'); m.set(1, 1, 1, 'brown_terracotta'); m.set(1, 2, 1, 'potted_fern')
+def spears(m):
+    for z in (0, 3): m.box(0, 1, z, 0, 2, z, 'spruce_log')
+    m.box(0, 2, 1, 0, 2, 2, 'spruce_fence')
+    for z in (1, 2): m.set(1, 1, z, 'spruce_fence'); m.set(1, 2, z, 'spruce_fence'); m.set(1, 3, z, 'lightning_rod', facing='up')
+    m.set(-1, 2, 0, 'orange_wall_banner', facing='west'); m.set(-1, 2, 3, 'red_wall_banner', facing='west'); m.set(0, 3, 0, 'skeleton_skull', rotation=12)
+def bones(m): m.set(0, 1, 0, 'bone_block', axis='x'); m.set(1, 1, 0, 'bone_block', axis='x'); [(m.set(x, 1, z, 'quartz_stairs', facing='south' if z < 0 else 'north'), m.set(x, 2, z, 'smooth_quartz_slab', type='bottom')) for x in (0, 2) for z in (-1, 1)]; m.set(2, 1, 0, 'bone_block', axis='x'); m.set(-1, 1, 0, 'skeleton_skull', rotation=4)
+def weave(a, b):
+    """A loom with a half finished blanket."""
+    def make(m):
+        for z in (0, 3): m.box(0, 1, z, 0, 3, z, 'stripped_spruce_log')
+        m.box(0, 4, 0, 0, 4, 3, 'spruce_slab', type='bottom'); m.box(0, 2, 1, 0, 3, 2, lambda x, y, z: (a if (y + z) % 2 else b) + '_wool'); m.set(1, 1, 1, 'loom', facing='west'); m.set(1, 1, 2, a + '_carpet'); m.set(-1, 1, 2, 'spruce_stairs', facing='west')
+    return make
+def statue(m):
+    """A muse who holds up a light."""
+    m.set(0, 1, 0, 'chiseled_stone_bricks')
+    for d, (x, z) in DIRS.items(): m.set(x, 1, z, 'stone_brick_stairs', facing=BACK[d])
+    m.set(0, 2, 0, 'smooth_quartz'); m.set(0, 3, 0, 'quartz_pillar', axis='y'); m.set(0, 4, 0, 'chiseled_quartz_block'); m.set(0, 5, 0, 'smooth_quartz_slab', type='bottom')
+    m.set(0, 3, -1, 'quartz_stairs', facing='south', half='top'); m.set(0, 3, 1, 'smooth_quartz_slab', type='top'); m.set(0, 4, 1, 'end_rod', facing='up')
+def pergola(m):
+    """An arch of climbing flowers over the way."""
+    for z in (-2, 2):
+        for x in (0, 2): m.box(x, 1, z, x, 3, z, 'spruce_fence'); m.set(x, 1, z, 'stone_bricks')
+        m.set(1, 1, z, 'azalea_leaves'); m.set(1, 2, z, 'flowering_azalea_leaves')
+    for x in (0, 2): m.box(x, 4, -3, x, 4, 3, 'stripped_spruce_log', axis='z')
+    for z in range(-3, 4): m.set(1, 4, z, 'spruce_slab', type='top') if z % 2 else m.set(1, 4, z, pick(['flowering_azalea_leaves', 'azalea_leaves'], z, 0, 1)); hash01(z, 3) < .5 and m.set(z % 2 * 2, 5, z, 'flowering_azalea_leaves')
+def basin(m):
+    """A bird bath."""
+    m.set(0, 1, 0, 'stone_brick_wall'); m.set(0, 2, 0, 'water_cauldron', level=3); [m.set(x, 1, z, 'stone_brick_slab', type='bottom') for x, z in DIRS.values()]
+def glowstone(m): m.set(0, 1, 0, 'chiseled_stone_bricks'); m.box(0, 2, 0, 0, 3, 0, 'stone_brick_wall'); m.set(0, 4, 0, 'pearlescent_froglight', axis='y'); m.slab(0, 5, 0, 'stone_brick'); [m.set(x, 4, z, 'spruce_trapdoor', facing=d, open='true', half='bottom') for d, (x, z) in DIRS.items()]

@@ -26,6 +26,7 @@ def overgrown():
     RUIN = mix('mossy_stone_bricks', 4, 'stone_bricks', 3, 'cracked_stone_bricks', 1, 'mossy_cobblestone', 1)
     GREEN = ['jungle_leaves', 'oak_leaves', 'jungle_leaves', 'azalea_leaves']
     PLANTS = ['short_grass'] * 9 + ['fern'] * 4 + ['large_fern', 'red_tulip', 'orange_tulip', 'azure_bluet', 'bush', 'blue_orchid', 'red_tulip', 'orange_tulip', 'leaf_litter', 'leaf_litter']
+    BLOOM = ['blue_orchid', 'orange_tulip', 'fern', 'pink_petals', 'red_tulip', 'large_fern']
     m = Map()
 
     def pole(o, x, z, h):
@@ -64,6 +65,8 @@ def overgrown():
     s.chest(43, G + 1, 14, 'west'); s.barrel(49, G + 1, 19); s.barrel(53, s.top(53, 27) + 1, 27)
     clump(s, 56, G + 3, 25, 2.2, GREEN, 4); clump(s, 46, G + 1, 10, 1.7, ['azalea_leaves', 'flowering_azalea_leaves'], 6)
     s.seats.append((51, G + 9, 22))
+    scatter(s, g, [idol, trunk('jungle'), dripleaves, canes, ruin(3, 'stone_bricks', 'mossy_stone_brick'), stump('jungle'), toadstools, pebbles('mossy_cobblestone'), lamp('jungle')], 9, 21)
+    fringe(s, g, GREEN + ['moss_block'], 31); patches(s, g, BLOOM, 41)
     s.plants(g, .42, PLANTS, 11)
     # stepping stones towards the neighbours
     e = land(s, 4, circle(50, 2, 3.2, .2, 6), G + 1, ROCK, 7, .5, .4, 5, None, 5, (50, 2))
@@ -95,6 +98,8 @@ def overgrown():
     boulder(a, g, 25, -9, 1.7, ['andesite', 'mossy_cobblestone']); boulder(a, g, 31, 8, 1.4, ['mossy_cobblestone', 'andesite'])
     a.set(26, a.top(26, 9) + 1, 9, 'anvil', facing='north'); a.barrel(28, a.top(28, -9) + 1, -9)
     clump(a, 24, G + 1, 7, 1.7, ['azalea_leaves', 'flowering_azalea_leaves'], 3)
+    scatter(a, g, [ruin(4, 'stone_bricks', 'mossy_stone_brick'), dripleaves, trunk('jungle'), idol, canes, pebbles('mossy_cobblestone'), toadstools, stump('jungle'), signpost('jungle')], 10, 22)
+    fringe(a, g, GREEN + ['moss_block'], 32); patches(a, g, BLOOM, 42)
     a.plants(g, .42, PLANTS, 5)
     # a small rock on the diagonal carries the way from the ring to the starts
     e = land(a, 4, circle(29, 29, 4.2, .2, 4), G, ROCK, 9, .5, .4, 6, None, 5, (29, 29))
@@ -140,9 +145,24 @@ def overgrown():
     paint(m, g, ['rooted_dirt', 'coarse_dirt', 'packed_mud'], lambda x, z: noise(x, 0, z, 4, 3) > .33)
     for x, z in ((-8, -6), (6, 8), (-9, 7), (8, 2)): clump(m, x, G, z, 1.5, ['azalea_leaves', 'flowering_azalea_leaves', 'jungle_leaves'], x)
     for x, z, f in ((13, 8, 'west'), (-8, 13, 'north'), (-13, -8, 'east'), (0, -13, 'south')): m.set(x, G - 1, z, 'jungle_planks'); m.chest(x, G, z, f)
+    # a thatched roof over the lookout, and a rail along the deck
+    for x in range(6, 19):
+        for z in range(-19, -6):
+            d = math.hypot(x - 12, z + 13)
+            if d <= 5.6: m.free(x, G + 13 + (d < 4) + (d < 2.4), z, 'jungle_slab' if (x + z) % 2 else 'bamboo_mosaic_slab', type='bottom')
+    for x, z in ((9, -15), (15, -15), (15, -11), (10, -10)): [m.free(x, G + q, z, 'jungle_fence') for q in range(10, 14)]
+    m.free(14, G + 10, -12, 'hay_block', axis='y'); m.free(14, G + 11, -12, 'green_carpet'); m.free(14, G + 12, -14, 'lantern', hanging='true')
+    for x in range(-19, 20):
+        for z in range(-19, 20):
+            if 17.6 < math.hypot(x, z) <= 18.6 and min(abs(x), abs(z)) > 3 and noise(x, 0, z, 5, 17) > -.12 and m.get(x, G + 1, z) is None: m.set(x, G, z, 'jungle_fence'); hash01(x, z, 6) < .16 and m.set(x, G + 1, z, 'lantern', hanging='false')
+    scatter(m, {(x, z): G - 1 for x in range(-18, 19) for z in range(-18, 19) if 14.6 < math.hypot(x, z) < 17.4 and min(abs(x), abs(z)) > 3}, [crates('jungle', 'hay_block'), bench('jungle'), pots, ropes], 7, 25, ('jungle_planks', 'stripped_jungle_wood'), 0)
+    scatter(m, g, [idol, ruin(3, 'stone_bricks', 'mossy_stone_brick'), dripleaves, bench('jungle'), stump('jungle'), toadstools, pebbles('mossy_cobblestone'), trunk('jungle')], 9, 23)
+    patches(m, g, BLOOM, 43)
     m.plants(g, .3, PLANTS, 3)
     for i in range(4):  # four wide ways onto the deck, each with a missing piece
         o = Map(); bridge(o, (18, G - 1, 0), (24, G, 0), 'jungle', .4, 3, .2); m.stamp(o, 0, 0, i)
+    relief(m, ('andesite', 'tuff', 'light_gray_terracotta', 'dripstone_block', 'packed_mud', 'mossy_cobblestone'), ['mossy_cobblestone', 'dripstone_block', 'andesite', 'packed_mud'], G - 5, 51)
+    under(m, .05, 61, ('lantern',), ('hanging_roots', 'cave_vines', 'pointed_dripstone'), G - 8)
     ease(m, {'mossy_cobblestone': 'mossy_cobblestone', 'andesite': 'andesite', 'stone_bricks': 'stone_brick', 'mossy_stone_bricks': 'mossy_stone_brick', 'tuff': 'tuff', 'cracked_stone_bricks': 'stone_brick', 'jungle_wood': 'jungle', 'jungle_planks': 'jungle'}, .6, .3)
     vines(m, .05, 5, ('jungle_wood', 'dripstone_block', 'mossy_cobblestone', 'mossy_stone_bricks', 'andesite', 'jungle_leaves'))
     return m
@@ -156,6 +176,7 @@ def peaks():
     MOSS = [(1, 'moss_block'), (2, ['moss_block', 'lime_terracotta', 'lime_terracotta']), (99, FACE)]
     LEAF = ['oak_leaves', 'azalea_leaves', 'oak_leaves', 'azalea_leaves']
     PLANTS = ['short_grass'] * 6 + ['bush'] * 4 + ['fern', 'azure_bluet', 'oxeye_daisy', 'moss_carpet']
+    BLOOM = ['oxeye_daisy', 'cornflower', 'fern', 'wildflowers', 'azure_bluet', 'bush']
     m = Map()
 
     def crags(o, g, seed, share, low=0):
@@ -222,6 +243,8 @@ def peaks():
     x, z = spot(-6, 0); s.seats.append((x, G + 9, z))
     for u in range(-9, 1):  # nothing may hang over the start
         for v in range(-3, 4): [s.b.pop((spot(u, v)[0], q, spot(u, v)[1]), None) for q in range(G + 8, G + 40)] if u < -3 else None
+    scatter(s, g, [cairn, lamp('spruce'), pebbles('andesite'), stump('spruce', 'brown_mushroom'), railing('spruce'), rock('andesite', 'mossy_cobblestone')], 5, 21, gap=0, within=lambda x, z: U(x, z) < 1)
+    fringe(s, g, ['moss_block', 'azalea_leaves', 'moss_block'], 31, .1, 3); patches(s, g, BLOOM, 41)
     s.plants(g, .3, PLANTS, 4, ('moss_block',))
     x, z = spot(-15, -9)
     e = land(s, 3, circle(x, z, 2.6, .2, 2), G - 5, [(1, 'rooted_dirt'), (1, 'packed_mud'), (9, 'stone')], 2, .5, 0, 0, None, 1, (x, z))
@@ -232,7 +255,7 @@ def peaks():
     shape = lambda x, z: min(circle(39, 0, 12, .14, 5, 1.1, 1.15)(x, z), circle(29, 0, 7, .1, 6)(x, z))
     g = land(a, 17, shape, G - 5, MOSS, 27, .4, .12, 0, top, 4, (38, 0))
     paint(a, g, ['rooted_dirt', 'packed_mud', 'rooted_dirt', 'coarse_dirt'], lambda x, z: way((20, 0), (40, 0), 2.6)(x, z) or way((39, -16), (39, 16), 2.4, 1)(x, z))
-    crags(a, g, 7, .3, 1); a.plants(g, .3, PLANTS, 2, ('moss_block',))
+    crags(a, g, 7, .3, 1)
     ledge(a, 33, 13, G - 11, 4, 2); ledge(a, 47, -9, G - 12, 5, 3); ledge(a, 28, -7, G - 9, 3, 6)
     # a mountain hut: stone below, timber above, open towards the middle
     y = G - 5
@@ -248,6 +271,12 @@ def peaks():
     fit(a, [(x, z) for x in range(44, 48) for z in range(-3, 4)], y + 1, 4, 'living', st, 2, ('chest',), {(44, 0), (45, 0), (47, 0), (44, -1), (44, 1)}); a.set(47, y + 1, 0, 'smithing_table'); a.set(47, y + 2, 0, 'air'); a.set(45, y + 5, 0, 'spruce_planks'); a.set(45, y + 4, 0, 'lantern', hanging='true')
     logs_ = Map(); logs(logs_); a.put(logs_, 41, a.top(41, 7), 7); a.set(42, a.top(42, -6) + 1, -6, 'spruce_fence'); a.barrel(39, a.top(39, -12) + 1, -12); a.barrel(39, a.top(39, 12) + 1, 12); a.barrel(33, a.top(33, 0) + 1, 4) if a.top(33, 4) == y else a.barrel(33, a.top(33, 4) + 1, 4)
     bent(a, 34, a.top(34, -7) + 1, -7, 6, (-2, -3), 'oak_wood', LEAF, 3.4, 0, 2, 2)
+    a.box(49, y - 2, 2, 49, y + 10, 2, ['cobblestone', 'mossy_cobblestone', 'cobblestone']); a.box(49, y - 2, 3, 49, y + 3, 3, 'cobblestone'); a.set(49, y + 4, 3, 'cobblestone_slab', type='bottom'); a.set(49, y + 11, 2, 'campfire', lit='true')  # chimney
+    for z in range(-3, 4):  # flower boxes at the back, a porch at the front
+        if a.get(48, y + 2, z) == 'glass_pane' and a.get(49, y + 1, z) is None: a.set(49, y + 1, z, 'spruce_trapdoor', facing='east', open='false', half='top'); a.set(49, y + 2, z, 'potted_oxeye_daisy')
+    for z in (-3, 3): a.box(41, y + 1, z, 41, y + 3, z, 'spruce_fence') if a.get(41, y, z) and a.get(41, y + 1, z) is None else None
+    scatter(a, g, [rack, cairn, crates('spruce'), trunk('oak'), lamp('spruce'), cart('spruce', 'hay_block', 'hay_block', 'moss_block'), rock('andesite', 'mossy_cobblestone'), hive, railing('spruce')], 10, 22, gap=0)
+    fringe(a, g, ['moss_block', 'azalea_leaves', 'moss_block'], 32, .1, 3); patches(a, g, BLOOM, 42); a.plants(g, .3, PLANTS, 2, ('moss_block',))
     e = land(a, 5, circle(33, 33, 4, .2, 3), G - 8, MOSS, 14, .45, .1, 0, None, 2, (33, 33)); crags(a, e, 3, .25); a.barrel(33, G - 7, 33); a.plants(e, .4, PLANTS, 9, ('moss_block',))
     quad(m, a)
 
@@ -270,7 +299,12 @@ def peaks():
     for i in range(1, 6): m.set(x + i if i < 4 else x + 3, y + 9 - (i > 3) * (i - 3), z, ('orange', 'yellow', 'white', 'orange', 'yellow')[i - 1] + '_wool')
     for i, (x, z, f) in enumerate(((13, 0, 'west'), (0, 13, 'north'), (-13, 0, 'east'), (0, -13, 'south'))): m.chest(x, m.top(x, z) + 1, z, f)
     for x, z in ((7, 5), (-5, 7), (-7, -5), (5, -7)): m.barrel(x, m.top(x, z) + 1, z)
+    for x, z in ((11, 10), (-11, 11), (-10, -11), (11, -11)): flags(m, (3 if x > 0 else -3, B + 6, 3 if z > 0 else -3), (x, m.top(x, z, B + 9) + 5 if x * z > 0 or x < 0 else y + 8, z), ('red', 'yellow', 'white', 'green', 'light_blue'), .4)
+    scatter(m, g, [cairn, bench('spruce'), lamp('spruce'), pebbles('andesite'), rock('andesite', 'mossy_cobblestone'), stump('oak', 'brown_mushroom')], 10, 23, ('moss_block', 'rooted_dirt', 'packed_mud', 'coarse_dirt'), 0, lambda x, z: min(abs(x), abs(z)) > 2 and math.hypot(x, z) > 6)
+    fringe(m, g, ['moss_block', 'azalea_leaves', 'moss_block'], 33, .1, 3); patches(m, g, BLOOM, 43)
     m.plants(g, .3, PLANTS, 8, ('moss_block',))
+    relief(m, ('andesite', 'stone', 'light_gray_terracotta'), ['andesite', 'stone', 'mossy_cobblestone', 'stone'], G - 9, 51, .26)
+    under(m, .04, 61, ('lantern',), ('hanging_roots', 'cave_vines', 'hanging_roots'), G - 16)
     ease(m, {'andesite': 'andesite', 'stone': 'stone', 'cobblestone': 'cobblestone'}, .7, .3)
     vines(m, .012, 5, ('andesite', 'stone'))
     return m
@@ -284,6 +318,7 @@ def fox():
     LEAF = ['spruce_leaves', 'oak_leaves', 'spruce_leaves', 'spruce_leaves']
     ROCK = mix('andesite', 5, 'stone', 4, 'mossy_cobblestone', 2)
     PLANTS = ['short_grass'] * 9 + ['fern'] * 6 + ['large_fern', 'bush', 'leaf_litter', 'leaf_litter', 'orange_tulip', 'oxeye_daisy', 'brown_mushroom', 'spruce_sapling', 'firefly_bush', 'sweet_berry_bush']
+    BLOOM = ['fern', 'orange_tulip', 'wildflowers', 'oxeye_daisy', 'large_fern', 'poppy']
     m = Map()
 
     def wood(o, g, spots, seed):
@@ -319,6 +354,12 @@ def fox():
         a.seats.append((51, G + 11, s * 15))
         for x in range(49, 54):
             for z in range(13, 18): [a.b.pop((x, q, s * z), None) for q in range(G + 6, G + 40)]
+    for z in (-3, 3): a.box(54, a.top(54, z) + 1, z, 54, y + 3, z, 'spruce_fence')  # the porch
+    a.box(54, y + 4, -3, 55, y + 4, 3, 'dark_oak_slab', type='bottom'); a.set(54, y + 3, -2, 'lantern', hanging='true')
+    for x in (58, 60):
+        for z, f in ((-4, 'north'), (4, 'south')): a.free(x, y + 1, z, 'spruce_trapdoor', facing=f, open='false', half='top'); a.free(x, y + 2, z, 'potted_fern')
+    scatter(a, g, [burrow, trunk('spruce'), toadstools, cub, lamp('spruce'), stump('oak'), tent('green'), crates('spruce'), hive, railing('spruce'), pebbles('mossy_cobblestone'), signpost('spruce')], 16, 21)
+    fringe(a, g, ['oak_leaves', 'moss_block', 'spruce_leaves'], 31); patches(a, g, BLOOM, 41)
     a.plants(g, .5, PLANTS, 5)
     quad(m, a)
 
@@ -329,6 +370,8 @@ def fox():
     wood(d, g, ((33, 26, 17), (25, 34, 20), (31, 31, 13), (22, 31, 12)), 40)
     boulder(d, g, 27, 27, 1.7, ROCK, 3, .8); boulder(d, g, 36, 20, 1.5, ROCK, 6)
     d.chest(29, d.top(29, 25) + 1, 25, 'west'); d.barrel(21, d.top(21, 35) + 1, 35) if d.top(21, 35) else None
+    scatter(d, g, [toadstools, trunk('spruce'), burrow, cub, stump('spruce', 'brown_mushroom'), lamp('spruce'), pebbles('mossy_cobblestone')], 7, 22)
+    fringe(d, g, ['oak_leaves', 'moss_block', 'spruce_leaves'], 32); patches(d, g, BLOOM, 42)
     d.plants(g, .5, PLANTS, 6)
     e = land(d, 3, circle(43, 34, 3.2, .2, 4), G, EARTH, 4, .5, .2, 0, None, 3, (43, 34)); d.barrel(43, G + 1, 34); d.plants(e, .5, PLANTS, 3)
     e = land(d, 3, circle(34, 0, 3.0, .2, 4), G - 1, EARTH, 4, .5, .2, 0, None, 3, (34, 0)); d.plants(e, .5, PLANTS, 3)
@@ -365,6 +408,8 @@ def fox():
     x, z = P(-150, 10.6)
     for i in range(8): f.ball(x - 1 + i * .15, H - 1.4, z + 2 + i * .8, 1.3, 1.2, 1.1, 'black_terracotta' if i > 4 else 'brown_terracotta' if i > 3 else 'orange_terracotta', lambda i, j, k: j >= B)  # a paw
     for p, v in f.b.items(): m.b[p] = v
+    for s in (-1, 1):  # whiskers
+        for q in (0, 1): m.line((nx + s * 3, H + q, nz + 6), (nx + s * 5, H + q * 2 - (1 - q), nz + 6), 'iron_chain', axis='x')
     # the den below: a hollow under the fox with two ways in
     D = B - 5
     cells = set()
@@ -385,7 +430,11 @@ def fox():
     for x, z, h in ((8, 1, 2), (2, 9, 2), (10, 6, 1)):  # big toadstools
         y = m.top(x, z); m.box(x, y + 1, z, x, y + h, z, 'mushroom_stem'); m.ball(x, y + h + 1, z, 1.4, .9, 1.4, 'red_mushroom_block' if h > 1 else 'brown_mushroom_block', lambda i, j, k: j > y + h)
     for x, z, k in ((13, -3, 'west'), (-3, 13, 'north'), (13, 13, 'west'), (13, -12, 'south')): m.box(x, m.top(x, z) + 1, z, x, m.top(x, z) + 4, z, 'air'); m.chest(x, m.top(x, z) + 1, z, k)
+    scatter(m, g, [cub, trunk('spruce'), burrow, toadstools, lamp('spruce'), stump('oak'), bench('spruce'), cub, pebbles('mossy_cobblestone'), signpost('spruce'), hive], 18, 23)
+    fringe(m, g, ['oak_leaves', 'moss_block', 'spruce_leaves'], 33); patches(m, g, BLOOM, 43)
     m.plants(g, .45, PLANTS, 8)
+    relief(m, ('andesite', 'stone'), ['andesite', 'mossy_cobblestone', 'stone'], G - 5, 51, .26)
+    under(m, .04, 61, ('lantern',), ('hanging_roots', 'cave_vines', 'hanging_roots'), G - 6)
     ease(m, {'andesite': 'andesite', 'stone': 'stone', 'mossy_cobblestone': 'mossy_cobblestone', 'smooth_quartz': 'smooth_quartz', 'smooth_red_sandstone': 'smooth_red_sandstone', 'stripped_acacia_wood': 'acacia', 'acacia_planks': 'acacia'}, .5, .2)
     return m
 
@@ -427,6 +476,15 @@ def dubai():
             for d in DIRS.values(): o.set(x + d[0], y, z + d[1], 'chiseled_stone_bricks')
             o.set(x, y, z, 'chiseled_stone_bricks'); o.set(x, y + 1, z, 'diorite_wall'); o.set(x, y + 2, z, 'light_blue_stained_glass'); o.set(x, y + 3, z, 'light_blue_stained_glass_pane')
 
+    STONE = ('andesite', 'stone', 'polished_andesite')
+    def edge(o, g, seed, keep=lambda x, z: False):
+        """A glass balustrade with lights along parts of the rim, a trim of light stone below it."""
+        for (x, z), y in sorted(g.items()):
+            if all((x + i, z + j) in g for i, j in DIRS.values()) or o.get(x, y, z) is None: continue
+            o.set(x, y - 1, z, 'smooth_stone'); o.set(x, y - 4, z, 'polished_andesite') if o.get(x, y - 4, z) else None
+            if o.get(x, y + 1, z) or keep(x, z) or noise(x, 0, z, 7, seed) < -.1: continue
+            if (x + z) % 6 == 0: o.set(x, y + 1, z, 'smooth_quartz'); o.set(x, y + 2, z, 'sea_lantern' if (x - z) % 4 == 0 else 'smooth_quartz_slab', **({} if (x - z) % 4 == 0 else {'type': 'bottom'}))
+            else: o.set(x, y + 1, z, 'light_blue_stained_glass_pane')
     s = Map()  # two different places for the starts, both small round gardens
     for (cx, cz) in ((114, 16), (79, 37)):
         g = land(s, 11, circle(cx, cz, 9, .05, 3), G, BASE, 6, .5, .1, 0, None, 3, (cx, cz))
@@ -440,6 +498,8 @@ def dubai():
         s.chest(cx + 5, G + 1, cz + 1, 'west'); s.barrel(cx - 3, G + 1, cz + 2); s.barrel(cx + 3, G + 1, cz - 5)
         s.box(cx - 1, G - 1, cz - 9, cx + 1, G - 1, cz - 8, 'smooth_stone'); s.box(cx - 1, G, cz - 10, cx + 1, G, cz - 8, 'smooth_stone_slab', type='top')
         s.seats.append((cx, G + 9, cz - 1))
+        scatter(s, g, [lounger, planter('azalea', 'flowering_azalea')], 2, 21, STONE + ('smooth_stone',), 0, lambda x, z: z < cz + 4)
+        edge(s, g, 31, lambda x, z: z < cz - 6); fringe(s, g, ['azalea_leaves', 'flowering_azalea_leaves', 'moss_block'], 32, .15)
     for i in (0, 2):
         for f in (False, True): m.stamp(s, 0, 0, i, f)
 
@@ -504,6 +564,9 @@ def dubai():
     a.chest(80, G + 1, 0, 'west'); a.barrel(70, L + 1, 5); a.barrel(52, L + 1, -5); a.set(70, L + 1, -5, 'anvil', facing='north'); a.set(52, L + 1, 5, 'crafting_table')
     for x in range(44, 74):  # a paved band leads to the middle
         for z in (-3, 3): a.get(x, L, z) and a.set(x, L, z, 'gray_concrete' if x % 4 else 'sea_lantern')
+    a.seats = []
+    scatter(a, g, [car('white_concrete'), parasol('smooth_quartz', 'prismarine_brick'), planter('azalea', 'fern', 'flowering_azalea'), kiosk('light_blue', 'melon', 'cake'), car('red_concrete', 6), lounger, sculpture, bench('jungle'), car('yellow_concrete'), parasol('smooth_quartz', 'waxed_cut_copper'), leafball('azalea_leaves', 'flowering_azalea_leaves')], 24, 22, STONE, 1, lambda x, z: abs(z) > 4 or x > 94)
+    edge(a, g, 33, lambda x, z: abs(z) < 6); fringe(a, g, ['azalea_leaves', 'moss_block', 'flowering_azalea_leaves'], 34, .25)
     for i in (0, 2): m.stamp(a, 0, 0, i)
 
     # ---- the plaza in the middle ----
@@ -523,6 +586,8 @@ def dubai():
     for x, z in g:  # a star of darker stone around the tower
         d, w = math.hypot(x, z), math.atan2(z, x)
         if m.get(x, G + 1, z) is None and m.get(x, G, z) in ('andesite', 'stone', 'polished_andesite') and (14 < d <= 15.2 or 31.4 < d <= 32.4 or 15 < d < 32 and min(abs(x), abs(z)) in (3, 3)): m.set(x, G, z, 'gray_concrete' if d < 31 else 'light_gray_concrete')
+    scatter(m, g, [parasol('smooth_quartz', 'prismarine_brick'), planter('azalea', 'fern', 'flowering_azalea'), car('white_concrete'), leafball('azalea_leaves', 'flowering_azalea_leaves'), sculpture, kiosk('cyan', 'pumpkin', 'cake'), bench('jungle'), car('blue_concrete', 6), planter('pink_tulip', 'white_tulip', 'allium')], 26, 23, STONE, 1, lambda x, z: math.hypot(x, z) > 16 and abs(x) > 3 and abs(z) > 3)
+    edge(m, g, 35, lambda x, z: abs(z) < 6 or abs(x) < 4); fringe(m, g, ['azalea_leaves', 'moss_block', 'flowering_azalea_leaves'], 36, .25)
     # the tower: a round core and three wings that end one after another in a spiral
     ARMS = [math.radians(30), math.radians(150), math.radians(270)]
     LEN = [(11.8, 10.2, 8.4, 6.6, 4.6, 2.8), (11.8, 9.8, 7.6, 5.6, 3.8, 1.8), (11.8, 9.0, 7.0, 5.0, 3.2, 1.0)]
@@ -575,6 +640,8 @@ def dubai():
         for w in range(-2, 3): m.free(dx * (k + 1) + dz * w, G + 4, dz * (k + 1) + dx * w, 'smooth_stone_slab', type='bottom'); m.free(dx * (k + 2) + dz * w, G + 4, dz * (k + 2) + dx * w, 'smooth_stone_slab', type='bottom')
     m.box(0, G + 99, 0, 0, G + 106, 0, 'light_gray_concrete'); m.box(0, G + 107, 0, 0, G + 112, 0, 'andesite_wall'); m.set(0, G + 113, 0, 'lightning_rod')
     for y in (99, 101): [m.free(i, G + y, j, 'smooth_stone_slab', type='bottom') for i, j in DIRS.values()]
+    relief(m, ('andesite', 'stone'), ['stone', 'andesite'], G - 4, 51, .3)
+    under(m, .025, 61, ('lantern', 'soul_lantern'), ('hanging_roots', 'cave_vines'), G - 5)
     m.set(3, G + 1, 0, 'enchanting_table'); m.set(3, G + 2, 0, 'air')
     for x, z, f in ((13, 13, 'west'), (-13, 13, 'east'), (13, -13, 'west'), (-13, -13, 'east')): m.set(x, G, z, 'chiseled_stone_bricks'); m.chest(x, G + 1, z, f)
     for x, z in ((14, 2), (-14, -2)): m.set(x, G, z, 'chiseled_stone_bricks'); m.barrel(x, G + 1, z)
@@ -678,6 +745,16 @@ def galleon():
     for x in range(-12, 18, 5): m.set(x, 4, 0, 'lantern', hanging='true') if m.get(x, 5, 0) else None
     for x, z, k in ((-10, 0, 'barrel'), (9, 1, 'spruce_planks'), (9, 0, 'hay_block'), (10, 1, 'melon'), (12, -1, 'spruce_planks'), (12, 1, 'decorated_pot'), (-4, 1, 'spruce_planks'), (-4, 0, 'composter'), (14, 0, 'crafting_table'), (0, -1, 'hay_block'), (15, 1, 'bookshelf')): m.get(x, 1, z) is None and m.get(x, 0, z) and m.set(x, 1, z, k)
     m.seats.append((0, 15, 0))
+    deck = {(x, z): 5 for x in range(-13, 10) for z in range(-4, 5)}
+    scatter(m, deck, [mess, ropes, shot, crates('oak', 'hay_block'), ropes, shot], 7, 21, ('oak_planks', 'stripped_oak_wood'), 0)
+    for x in range(-12, 11, 2):  # shields and lines along the rail
+        for s in (-1, 1):
+            w = round(half(x, 5))
+            if m.get(x, 6, s * w) and m.get(x, 7, s * w) is None and x % 6 == 0: m.set(x, 6, s * w, 'spruce_log', axis='y'); m.set(x, 7, s * w, 'lantern', hanging='false')
+    for x in (13, 16, 19):  # lit windows under a small eave, and flower boxes
+        for s, f in ((1, 'south'), (-1, 'north')): m.free(x, 9, s * (round(half(x, 5)) + 1), 'dark_oak_trapdoor', facing=f, open='false', half='top')
+    for z in (-2, 0, 2): m.free(L + 1, 9, z, 'waxed_cut_copper_slab', type='top')
+    flags(m, (6, 23, 0), (20, 13, 0), ('red', 'yellow', 'white', 'black'), .5)
     return m
 
 
@@ -691,6 +768,7 @@ def pirates():
 
     a = Map()  # beaches with a lagoon on the diagonals
     SAND = [(1, mix('sand', 8, 'smooth_sandstone', 1)), (2, ['sand', 'sandstone', 'clay']), (2, ['clay', 'sandstone', 'light_gray_terracotta']), (99, ['stone', 'andesite', 'stone', 'mossy_cobblestone'])]
+    BEACH = ('sand', 'smooth_sandstone', 'sandstone', 'red_sand')
     shape = lambda x, z: min(circle(24, 24, 11, .16, 4)(x, z), circle(30, 20, 6, .2, 5)(x, z), circle(19, 31, 6, .2, 6)(x, z))
     g = land(a, 20, shape, G, SAND, 10, .5, .4, 5, lambda x, z, t: 1.8 * max(0, 1 - math.hypot(x - 21, z - 22) / 8) + .5 * noise(x, 0, z, 5, 3), 6, (26, 26))
     water = lambda x, z: math.hypot((x - 30), (z - 29)) / (4.6 + .8 * noise(x, 0, z, 3, 4))
@@ -718,6 +796,8 @@ def pirates():
     for x, z in ((21, 25), (23, 25), (22, 24), (22, 26)): a.set(x, top(x, z) - 1, z, 'red_terracotta')
     camp_ = Map(); camp(camp_); a.put(camp_, 29, g[29, 19], 19, 0)
     a.barrel(33, top(33, 19), 19); a.barrel(17, top(17, 33), 33)
+    scatter(a, g, [tiki, castle, crab, torch, nets, crates('jungle', 'melon'), rock('granite', 'andesite'), crab, mess, trunk('oak', 'brown_carpet')], 12, 22, BEACH, 0)
+    fringe(a, g, ['smooth_sandstone', 'sand', 'acacia_leaves'], 32, .2, 3)
     a.plants(g, .16, ['short_dry_grass', 'tall_dry_grass', 'dead_bush', 'short_dry_grass'], 3); boulder(a, g, 31, 16, 1.4, ['andesite', 'granite', 'stone']); boulder(a, g, 15, 30, 1.4, ['granite', 'andesite'])
     e = land(a, 5, circle(47, 0, 5, .25, 6), G, SAND, 8, .5, .4, 4, lambda x, z, t: 1.2 * (t < .5), 2, (47, 0))  # one palm on a rock between the bows
     palm(a, 48, G + 2, 0, 9, (2, 1.5), 'oak_log', 'acacia_leaves', 4); a.barrel(46, a.top(46, 2) + 1, 2); a.plants(e, .3, ['short_dry_grass', 'tall_dry_grass'], 5)
@@ -750,6 +830,8 @@ def pirates():
         k = Map(); cannon(k); o.put(k, 13, G, -6, 2)
         o.set(13, G + 1, 7, 'ladder', facing='west')
         m.stamp(o, 0, 0, i)
+    scatter(m, {(x, z): G for x in range(-13, 14) for z in range(-13, 14) if 4.5 < math.hypot(x, z) < 13.4 and min(abs(x), abs(z)) > 1}, [mess, shot, crates('spruce'), ropes, torch, nets, mess, crates('oak', 'melon'), cart('oak', 'hay_block', 'coal_block', 'decorated_pot')], 17, 23, ('oak_planks', 'spruce_planks', 'jungle_planks', 'dark_oak_planks'), 0)
+    for i in range(4): o = Map(); flags(o, (2, G + 12, 2), (11, G + 7, 11), ('red', 'white', 'black', 'orange'), .8); o.box(11, G + 1, 11, 11, G + 7, 11, 'stripped_spruce_log'); o.set(11, G + 8, 11, 'lantern', hanging='false'); m.stamp(o, 0, 0, i)
     # the watchtower
     T = 13
     for x, z in ((-2, -2), (2, -2), (2, 2), (-2, 2)): m.box(x, G + 1, z, x, G + T, z, 'stripped_spruce_log'); m.set(x, G + T + 2, z, 'spruce_fence'); m.set(x, G + T + 3, z, 'spruce_fence')
@@ -782,6 +864,8 @@ def pirates():
             x, z = r * math.cos(w + o_), r * math.sin(w + o_)
             m.ball(x, y, z, c, c, c, SKIN)
             if k % 9 == 4 and .1 < t < .95: m.set(x - (c + .1) * math.cos(w), y + (c if t < .45 else 0), z - (c + .1) * math.sin(w), 'pink_terracotta')
+    relief(m, ('andesite', 'stone', 'sandstone', 'mossy_cobblestone'), ['mossy_cobblestone', 'andesite', 'stone'], G - 5, 51)
+    under(m, .05, 61, ('lantern',), ('hanging_roots', 'cave_vines', 'pointed_dripstone'), G - 6)
     ease(m, {'andesite': 'andesite', 'stone': 'stone', 'mossy_cobblestone': 'mossy_cobblestone', 'smooth_sandstone': 'smooth_sandstone', 'sand': 'smooth_sandstone', 'sandstone': 'sandstone', 'stripped_oak_log': 'oak', 'spruce_log': 'spruce'}, .4, .4)
     vines(m, .02, 3, ('stripped_oak_log', 'sandstone', 'stone', 'spruce_planks'))
     return m
@@ -797,7 +881,24 @@ def tribes():
     BOWL = [(1, earth), (99, earth)]
     PLANTS = ['short_grass'] * 7 + ['fern'] * 7 + ['large_fern'] * 2 + ['bush', 'orange_tulip', 'poppy', 'dandelion', 'cornflower', 'wildflowers']
     LEAF = ['oak_leaves', 'birch_leaves', 'oak_leaves', 'oak_leaves']
+    BLOOM = ['fern', 'orange_tulip', 'poppy', 'wildflowers', 'dandelion', 'cornflower']
     m = Map()
+
+    def dwellings(o, cx, cz, y, *angles):
+        """Small rooms cut into the clay below the rim, each with a balcony and a light."""
+        for deg in angles:
+            f = {0: 'east', 1: 'south', 2: 'west', 3: 'north'}[deg // 90 % 4]
+            dx, dz = DIRS[f]; k = 0
+            while o.get(cx + dx * (k + 1), y + 1, cz + dz * (k + 1)): k += 1
+            at = lambda q, w: (cx + dx * (k - q) - dz * w, cz + dz * (k - q) + dx * w)
+            for q in range(-1, 5):
+                for w in (-1, 0, 1):
+                    x, z = at(q, w)
+                    if q >= 0: o.box(x, y + 1, z, x, y + 3, z, 'air') if q < 4 else o.box(x, y + 1, z, x, y + 3, z, 'terracotta'); o.set(x, y, z, 'spruce_planks')
+                    else: o.set(x, y, z, 'spruce_slab', type='top'); w and o.set(x, y + 1, z, 'spruce_fence')
+            for w in (-1, 1): x, z = at(0, w); o.box(x, y + 1, z, x, y + 3, z, 'stripped_spruce_log')
+            for w in (-1, 0, 1): x, z = at(-1, w); o.set(x, y + 4, z, 'spruce_slab', type='bottom'); x, z = at(0, w); o.set(x, y + 4, z, 'stripped_spruce_wood')
+            x, z = at(3, 0); o.set(x, y + 4, z, 'terracotta'); o.set(x, y + 3, z, 'lantern', hanging='true'); x, z = at(3, 1); o.set(x, y + 1, z, 'decorated_pot'); x, z = at(3, -1); o.set(x, y + 1, z, 'hay_block'); x, z = at(2, 0); o.set(x, y + 1, z, 'orange_carpet')
 
     def meadow(o, cx, cz, r, depth, seed):
         """Grass inside a rim of clay."""
@@ -906,6 +1007,9 @@ def tribes():
     for x in range(66, 70):  # a bed of maize and pumpkins
         for z in range(14, 18): s.set(x, G, z, 'farmland' if (x, z) != (67, 15) else 'water', **({'moisture': 7} if (x, z) != (67, 15) else {})); (x, z) != (67, 15) and s.set(x, G + 1, z, 'wheat' if x % 2 else 'carrots', age=7)
     s.seats.append((56, G + 9, 20))
+    flags(s, (47, G + 9, 27), (56, G + 9, 35), ('red', 'yellow', 'white', 'cyan'), 1.5)
+    scatter(s, g, [pots, spears, weave('red', 'white'), rock('andesite', 'granite'), bones, crates('spruce'), torch, trunk('oak'), bench('spruce'), cart('spruce', 'hay_block', 'pumpkin', 'melon')], 11, 21)
+    fringe(s, g, ['oak_leaves', 'moss_block', 'birch_leaves'], 31, .2, 3); patches(s, g, BLOOM, 41); dwellings(s, *c, G - 8, 0, 90, 180, 270)
     s.plants(g, .3, PLANTS, 3)
     octo(m, s, ({}, {'red_wool': 'yellow_wool', 'black_wool': 'brown_wool', 'light_blue_wool': 'orange_wool', 'red_carpet': 'yellow_carpet', 'red_bed': 'yellow_bed', 'black_bed': 'brown_bed', 'red_terracotta': 'red_terracotta', 'cyan_terracotta': 'yellow_terracotta'}))
 
@@ -918,6 +1022,8 @@ def tribes():
     o = Map(); drums(o); a.put(o, 34, G, -4)
     roundtree(a, 43, 7, 4, 3.8)
     stones(a, 32, 5, 3); stones(a, 45, -6, 2); stones(a, 36, -9, 2)
+    scatter(a, g, [spears, pots, bones, torch, weave('orange', 'white'), rock('granite', 'andesite'), drums, pebbles('granite')], 8, 22, gap=0)
+    fringe(a, g, ['oak_leaves', 'moss_block', 'birch_leaves'], 32, .2, 3); patches(a, g, BLOOM, 42); dwellings(a, 38, 0, G - 7, 90, 270)
     a.plants(g, .32, PLANTS, 5)
     e = land(a, 6, circle(33, 33, 6, .1, 6), G - 2, [(1, 'grass_block'), (1, 'dirt'), (99, earth)], 10, .55, .1, 0, None, 4, (33, 33))
     a.barrel(34, G - 1, 34); a.box(31, G - 1, 35, 31, G + 3, 35, 'dark_oak_log'); a.set(31, G + 4, 35, 'jack_o_lantern', facing='north'); a.set(31, G + 3, 34, 'orange_wool'); a.set(31, G + 2, 34, 'white_wool'); a.set(35, G - 1, 31, 'andesite'); a.plants(e, .4, PLANTS, 7)
@@ -965,9 +1071,15 @@ def tribes():
         if i % 2: d_ = Map(); drums(d_); o.put(d_, 13, G, -8)
         else: o.set(13, G + 1, -8, 'stripped_oak_log', axis='z'); o.set(13, G + 1, -7, 'stripped_oak_log', axis='z'); o.set(13, G + 1, -9, 'oak_log', axis='z')
         m.stamp(o, 0, 0, i)
+    for i in range(4): o = Map(); flags(o, (2, G + 15, 2), (12, G + 8, 12), ('red', 'yellow', 'white', 'cyan', 'orange'), .8); m.stamp(o, 0, 0, i)
+    scatter(m, g, [pots, spears, torch, weave('cyan', 'white'), bones, bench('spruce'), drums, crates('spruce'), weave('red', 'yellow'), rock('andesite', 'granite')], 14, 23, ('grass_block', 'coarse_dirt', 'rooted_dirt', 'packed_mud'), 0, lambda x, z: min(abs(x), abs(z)) > 2 and math.hypot(x, z) > 9.5)
+    fringe(m, g, ['oak_leaves', 'moss_block', 'birch_leaves'], 33, .2, 3); patches(m, g, BLOOM, 43); dwellings(m, 0, 0, G - 9, 0, 90, 180, 270)
     m.plants(g, .3, PLANTS, 9)
     for i in range(4):  # ropes with planks from the middle to the four sides, broken
         o = Map(); bridge(o, (19, G, 0), (26, G, 0), 'spruce', .5, 2, .3); m.stamp(o, 0, 0, i)
+    CLAYS = ('terracotta', 'light_gray_terracotta', 'orange_terracotta', 'red_terracotta', 'white_terracotta', 'brown_terracotta', 'granite')
+    relief(m, CLAYS, earth, G - 3, 51, .3)
+    under(m, .045, 61, ('lantern',), ('hanging_roots', 'cave_vines', 'hanging_roots'), G - 7)
     ease(m, {'andesite': 'andesite', 'granite': 'granite', 'oak_wood': 'oak'}, .6, .5)
     return m
 
@@ -980,6 +1092,7 @@ def lyra():
     WALK = mix('stone_bricks', 5, 'cobblestone', 1, 'mossy_stone_bricks', 2, 'andesite', 2, 'cracked_stone_bricks', 1)
     LEAF = ['jungle_leaves', 'jungle_leaves', 'oak_leaves', 'jungle_leaves']
     PLANTS = ['short_grass'] * 9 + ['fern'] * 3 + ['azure_bluet', 'cornflower', 'allium', 'bush', 'oxeye_daisy', 'wildflowers']
+    BLOOM = ['allium', 'cornflower', 'azure_bluet', 'wildflowers', 'oxeye_daisy', 'pink_petals']
     m = Map()
 
     def column(o, x, z, y, h, broken=False):
@@ -1025,6 +1138,9 @@ def lyra():
         if i % 2: m.box(x, G + 1, z, x, G + 2, z, 'chiseled_stone_bricks'); m.set(x, G + 3, z, 'pearlescent_froglight', axis='y'); m.set(x, G + 4, z, 'stone_brick_slab', type='bottom'); m.barrel(*(lambda p: (p[0], G + 1, p[1]))((x + (2 if x > 0 else -2) * -1, z)))
         else:
             m.set(x, G + 1, z, 'anvil', facing='north' if i % 4 else 'east'); m.set(x, G, z, 'smooth_stone')
+    o = Map()  # the ring between the starts, one eighth that is copied like the starts are
+    scatter(m, g, [statue, bench('spruce'), ruin(3, 'stone_bricks', 'mossy_stone_brick'), basin, leafball('azalea_leaves', 'flowering_azalea_leaves'), glowstone, trunk('spruce'), pebbles('mossy_cobblestone')], 7, 21, ('grass_block', 'stone_bricks', 'mossy_stone_bricks', 'andesite'), 0, lambda x, z: 3 < math.degrees(math.atan2(z, x)) < 42 and math.hypot(x - sx, z - sz) > 7, o)
+    octo(m, o); fringe(m, g, LEAF + ['moss_block'], 31, .1, 5); patches(m, g, BLOOM, 41); m.plants(g, .3, PLANTS, 12)
     # the wings: four gardens between ring and middle, on the diagonals
     a = Map()
     def wing(x, z):
@@ -1044,6 +1160,8 @@ def lyra():
         if k % 8 != 3: a.free(28 + 3 * math.cos(w), y + 6 + 1.6 * math.sin(w), 28 + 3 * math.sin(w), 'waxed_weathered_cut_copper')
     a.chest(27, y + 1, 25, 'north'); a.set(25, y + 1, 27, 'smithing_table'); a.set(31, y + 1, 28, 'lectern', facing='east')
     a.set(30, t(30, 21), 21, 'stripped_spruce_wood', axis='x'); a.set(31, t(31, 21), 21, 'stripped_spruce_wood', axis='x'); boulder(a, g, 31, 34, 1.4, ['stone', 'andesite']); boulder(a, g, 26, 22, 1.2, ['andesite', 'stone'])
+    scatter(a, g, [statue, leafball('azalea_leaves', 'flowering_azalea_leaves'), basin, bench('spruce'), glowstone, ruin(3, 'stone_bricks', 'mossy_stone_brick'), planter('allium', 'cornflower', 'allium'), pebbles('mossy_cobblestone')], 11, 22, gap=0)
+    fringe(a, g, LEAF + ['moss_block'], 32, .1, 5); patches(a, g, BLOOM, 42)
     a.plants(g, .4, PLANTS, 4)
     e = land(a, 7, circle(38, 0, 5.8, .14, 6), G - 1, TURF, 9, .5, .3, 3, lambda x, z, t: 1.5 * (1 - t), 5, (38, 0))  # an islet with a tree on each axis
     bent(a, 39, a.top(39, 0) + 1, 0, 11, (3, 3), 'jungle_wood', LEAF, 4.8, .8, 3, 3); a.barrel(36, a.top(36, -3) + 1, -3); a.barrel(37, a.top(37, 4) + 1, 4); a.plants(e, .4, PLANTS, 6)
@@ -1092,7 +1210,12 @@ def lyra():
         for k in (5, 6, 7): o.set(k, B + 1, benchz, 'spruce_stairs', facing='south')
         m.stamp(o, 0, 0, i)
     clump(m, 15, B + 2, 13, 1.9, ['azalea_leaves', 'flowering_azalea_leaves'], 3); clump(m, -16, B + 2, 12, 1.8, ['flowering_azalea_leaves', 'azalea_leaves'], 5); clump(m, -14, B + 2, -14, 1.9, ['azalea_leaves', 'oak_leaves'], 7)
+    for i in range(4): o = Map(); pergola(o); t_ = Map(); t_.put(o, 17, B, 0); m.stamp(t_, 0, 0, i)
+    scatter(m, g, [statue, planter('allium', 'azure_bluet', 'cornflower'), leafball('azalea_leaves', 'flowering_azalea_leaves'), basin, glowstone, bench('spruce'), ruin(4, 'stone_bricks', 'mossy_stone_brick')], 15, 23, within=lambda x, z: math.hypot(x, z) > 11.5)
+    fringe(m, g, LEAF + ['moss_block'], 33, .1, 5); patches(m, g, BLOOM, 43)
     m.plants(g, .36, PLANTS, 8)
+    relief(m, ('andesite', 'stone'), ['stone', 'andesite', 'mossy_cobblestone'], G - 4, 51, .28)
+    under(m, .04, 61, ('lantern',), ('hanging_roots', 'cave_vines', 'hanging_roots'), G - 5)
     ease(m, {'stone': 'stone', 'andesite': 'andesite', 'stone_bricks': 'stone_brick', 'mossy_stone_bricks': 'mossy_stone_brick', 'cobblestone': 'cobblestone', 'spruce_wood': 'spruce', 'jungle_wood': 'jungle'}, .6, .25)
     vines(m, .015, 5, ('stone', 'andesite', 'stone_bricks'))
     return m
@@ -1150,6 +1273,9 @@ def write(m, out):
 
 def build(name):
     m = MAPS[name]()
+    for (x, y, z), (n, _) in list(m.b.items()):  # plants the game would drop at once
+        ground = m.b.get((x, y - 1, z), ('air', None))[0]
+        if n in ('pink_petals', 'dead_bush') and (ground.endswith('_slab') or ground in ('air', 'granite')): del m.b[x, y, z]
     m.connect()
     return m
 
