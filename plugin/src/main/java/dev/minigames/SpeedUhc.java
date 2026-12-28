@@ -34,7 +34,7 @@ final class SpeedUhc extends Game {
     }
     /**
      * What could be voted for after the 1.20 update. Fireless and Enchantless were seen in recordings of that version, Shieldless was announced with it.
-     * Vein Miner was added in 2020 and never announced as removed. Bowless is only known from GommeHD's other UHC modes, so its place here is assumed.
+     * Bowless is remembered by a player. Vein Miner, a scenario in 2020, was simply always on until the fight by then, see brokeBlock.
      * NoClean, Diamondless and Rodless are missing on purpose: that update removed them.
      */
     enum Scenario {
@@ -42,7 +42,6 @@ final class SpeedUhc extends Game {
         FIRELESS("Fireless", LAVA_BUCKET, "Man kann keine Art von Feuerschaden kriegen"),
         ENCHANTLESS("Enchantless", ENCHANTING_TABLE, "Items können nicht verzaubert werden"),
         SHIELDLESS("Shieldless", SHIELD, "Schilde können weder hergestellt noch benutzt werden"),
-        VEINMINER("Vein Miner", DIAMOND_PICKAXE, "Benachbarte Erze derselben Art werden mit abgebaut"),
         BOWLESS("Bowless", BOW, "Bögen können weder hergestellt noch benutzt werden");
         final String title, text;
         final Material icon;
@@ -428,8 +427,9 @@ final class SpeedUhc extends Game {
         b.setType(AIR); // TNT is lit as soon as it is placed
         w.spawn(b.getLocation().add(.5, 0, .5), TNTPrimed.class, t -> t.setSource(p));
     }
+    /** Whole veins break at once until PvP is on; smelted and doubled drops stay for the whole match. */
     @Override void brokeBlock(Player p, Block b, BlockBreak e) {
-        if (!placed.remove(b) && UhcDrops.broke(p, b, scenario == Scenario.VEINMINER, o -> !placed.contains(o) && !outside(o.getLocation().add(.5, 0, .5), 0))) e.noDrops();
+        if (!placed.remove(b) && UhcDrops.broke(p, b, !pvp, o -> !placed.contains(o) && !outside(o.getLocation().add(.5, 0, .5), 0))) e.noDrops();
     }
     @Override void explode(List<Block> blocks) {
         blocks.removeIf(b -> caged() || graves.containsKey(b) || outside(b.getLocation().add(.5, 0, .5), 0) || phase == Phase.DEATHMATCH && !placed.contains(b));
