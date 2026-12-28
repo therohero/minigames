@@ -12,7 +12,7 @@ Needs Java 25. There is no linter; the only tests are the match tests below.
 
 Pushing a tag such as `v1.0.0` publishes both jars as a GitHub release.
 
-`tools/matchtest/run.sh [cookies] [solo] [duo] [maps] [old_duels] [old_ffa] [arrows]` plays Cookies, SpeedUHC and 1.8 mode matches with simulated players and loads the SkyWars maps and shoots arrows on throwaway Paper servers (its head says what it needs) and ends with `RESULT good N bad 0` for each. It takes a few minutes because it runs two servers at a time; run it after changes to those modes, the maps, `Game`, `Events` or `Arrows`.
+`tools/matchtest/run.sh [cookies] [solo] [duo] [maps] [old_duels] [old_ffa] [arrows] [thrown] [shot]` plays Cookies, SpeedUHC and 1.8 mode matches with simulated players and loads the SkyWars maps and shoots every kind of projectile on throwaway Paper servers (its head says what it needs) and ends with `RESULT good N bad 0` for each. It takes a few minutes because it runs two servers at a time; run it after changes to those modes, the maps, `Game`, `Events` or `Projectiles`.
 
 To check other plugin behaviour, run it on a real Paper server. Use a copy outside the repo on another port: `server/` is the user's live server (git-ignored), with their stats and settings.
 
@@ -49,7 +49,7 @@ Two Gradle modules:
 
 **Events.** `Events` is the main listener: it finds the match for a player or location through `Manager` and calls the hooks on `Game`. Put game rules in those hooks rather than in new listeners. Deaths are intercepted before they happen and become `Game.death`, so vanilla death logic does not run.
 
-**Arrows.** `Arrows` corrects arrows and tridents in all games: full hitbox margin from the first tick, hits when a player runs into an arrow between ticks, and a rewind of 2 to 4 ticks (by the shooter's ping) for targets the shooter's client draws late. It relies on the tick order packets, scheduler, arrows.
+**Projectiles.** `Projectiles` corrects everything shot or thrown in all games (only rockets not shot from a crossbow are left out): full hitbox margin from the first tick, hits when a player runs into a projectile between ticks, and a rewind of 2 to 4 ticks (by the shooter's ping) for targets the shooter's client draws late. It relies on the tick order packets, scheduler, projectiles. A hit it causes itself first moves the projectile there (`strike`), because explosions, splashes and pearls work from its position.
 
 **Text** is MiniMessage, through `U.t` and `U.msg`. `U.reset` returns a player to a clean state between phases.
 

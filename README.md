@@ -14,7 +14,7 @@ BedWars, SkyWars, Cookies (Solo with 8 players, Duo with 16), Pillars of Fortune
 For exactly two players: Connect Four, Tic Tac Toe, Gomoku, Reversi, Memory, Quick Hit, Quake, Snowball Fight, Knockout, King of the Hill,
 Paint Floor, Parkour Race, Mine Race, Target Shoot, MLG Rush, Bed Fight, Fireball Fight.
 
-Arrows and tridents register better than in vanilla: they hit at the edge of a hitbox from any distance, hit players who run into them, and make up for the delay with which other players are shown.
+Arrows, tridents and everything else that is shot or thrown (snowballs, eggs, ender pearls, potions, fireballs, wind charges, crossbow rockets, fishing hooks) register better than in vanilla: they hit at the edge of a hitbox from any distance, hit players who run into them, and make up for the delay with which other players are shown.
 
 Six modes are played with 1.8 combat: no attack cooldown or sweeping, and fishing rods, snowballs and eggs knock players back.
 - **Survival Games**: search chests in four landscapes, with the best ones in the middle. PvP is off for 20 seconds, the chests refill once, and after 8 minutes the border closes.
