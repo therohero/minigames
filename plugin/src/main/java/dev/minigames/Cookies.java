@@ -29,6 +29,8 @@ final class Cookies extends Game {
     static final int TOP = 70;
     /** The tower is 5 x 5 x 6 blocks. */
     static final int SIDE = 5, TALL = 6, CELLS = SIDE * SIDE * TALL;
+    /** Tower blocks one TNT destroys at most, worth 80 cookies; assumed, as no source gives a number. */
+    private static final int BLAST = 16;
     private static final int POOL = 21, DEEP = 3; // the sunken middle
     /** What Quick Spawn leaves of the waiting time of machines and cookie blocks. */
     static final double[] QUICK = {1, .8, .7};
@@ -126,7 +128,8 @@ final class Cookies extends Game {
     private Block cellBlock(Team t, int i) { int[] c = cell(t, i); return at(c[0], c[1], c[2]).getBlock(); }
     /** Position relative to the base as {out, side}. */
     private int[] local(Team t, Location l) { int x = l.getBlockX() - ox - t.x, z = l.getBlockZ() - t.z; return new int[]{x * t.fx + z * t.fz, -x * t.fz + z * t.fx}; }
-    private boolean atTower(Team t, Location l) { int[] o = local(t, l); return o[0] >= 1 && o[0] <= 11 && o[1] >= 1 && o[1] <= 11 && l.getY() > TOP - 1; }
+    /** As far around the tower as a player can reach its blocks from; the original's distance is not known. */
+    private boolean atTower(Team t, Location l) { int[] o = local(t, l); return o[0] >= -1 && o[0] <= 13 && o[1] >= -1 && o[1] <= 13 && l.getY() > TOP - 1; }
     private boolean inBase(Team t, Location l) { int[] o = local(t, l); return Math.abs(o[1]) <= 14 && o[0] >= -6 && o[0] <= 16; }
 
     @Override void build(Build b) {
@@ -480,6 +483,8 @@ final class Cookies extends Game {
             }
             if (t.up(Up.SICHERHEIT) > 0) for (CookieMachine m : t.machines) if (m.base.getLocation().distanceSquared(l) < 20) { p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 50, 0, false, false)); break; }
         }
+        PotionEffect weak = p.getPotionEffect(PotionEffectType.WEAKNESS);
+        soften(p, weak != null && weak.getDuration() > 10);
     }
     private static void fx(Player p, PotionEffectType e, int level) { p.addPotionEffect(new PotionEffect(e, 30, level, false, false)); }
 
@@ -622,7 +627,12 @@ final class Cookies extends Game {
     }
     /** TNT breaks towers, fences and sandstone. */
     @Override void explode(List<Block> blocks) {
-        for (Team t : teams) for (int i = 0; i < CELLS; i++) if (t.cell[i] && blocks.contains(cellBlock(t, i))) { crumble(t, i); t.hurt = true; }
+        for (Team t : teams) {
+            List<Integer> hit = new ArrayList<>();
+            for (int i = 0; i < CELLS; i++) if (t.cell[i] && blocks.contains(cellBlock(t, i))) hit.add(i);
+            Collections.shuffle(hit, RND);
+            for (int i : hit.subList(0, Math.min(BLAST, hit.size()))) { crumble(t, i); t.hurt = true; }
+        }
         blocks.removeIf(b -> !placed.contains(b));
         blocks.forEach(b -> { placed.remove(b); traps.remove(b); mines.remove(b); clouds.remove(b); });
     }

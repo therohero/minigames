@@ -81,6 +81,13 @@ final class U {
 
     static String clock(int s) { return "%d:%02d".formatted(Math.max(0, s) / 60, Math.max(0, s) % 60); }
 
+    private static final NamespacedKey SOFT = new NamespacedKey("minigames", "soft_weakness");
+    /** Weakness in Cookies takes 3 damage instead of vanilla's 4 (assumed): this gives one back while the effect lasts. */
+    static void soften(Player p, boolean on) {
+        var inst = p.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (inst == null || on == (inst.getModifier(SOFT) != null)) return;
+        if (on) inst.addTransientModifier(new org.bukkit.attribute.AttributeModifier(SOFT, 1, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER)); else inst.removeModifier(SOFT);
+    }
     static void attr(Player p, Attribute a, double v) {
         var inst = p.getAttribute(a);
         if (inst != null) inst.setBaseValue(v);
@@ -95,6 +102,7 @@ final class U {
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         attr(p, Attribute.MAX_HEALTH, 20);
         attr(p, Attribute.ATTACK_SPEED, 4);
+        soften(p, false);
         attr(p, Attribute.JUMP_STRENGTH, .42);
         p.setAbsorptionAmount(0);
         p.setHealth(20);
