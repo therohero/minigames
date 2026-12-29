@@ -82,6 +82,7 @@ final class Cookies extends Game {
     private final Map<Player, Location> channel = new HashMap<>();
     private final Map<Block, Spawner> spawners = new HashMap<>();
     private final Map<Block, Team> traps = new HashMap<>(), mines = new HashMap<>();
+    private Team blasting; // whose mine is exploding right now
     private final Map<Block, Integer> clouds = new HashMap<>();
     private final List<int[]> gold = new ArrayList<>();
     private final CookieShop shop = new CookieShop(this);
@@ -735,7 +736,9 @@ final class Cookies extends Game {
         }
         if (mine != null && mine != t) {
             mines.remove(at); placed.remove(at); at.setType(AIR);
+            blasting = mine;
             w.createExplosion(at.getLocation().add(.5, .2, .5), 2.2f, false, false);
+            blasting = null;
         }
         int level = t.up(Up.TELEPORT);
         if (at.getType() == LIGHT_WEIGHTED_PRESSURE_PLATE && Arrays.equals(local(t, at.getLocation()), new int[]{0, 10})) {
@@ -749,6 +752,7 @@ final class Cookies extends Game {
 
     // ---- fighting ----
     @Override boolean damage(Player v, Player a, EntityDamageEvent e) {
+        if (blasting != null && team(v) == blasting) return false; // a mine does not hurt the team that laid it
         if (a != null && a != v && team(a).up(Up.STAERKE) > 0 && inBase(team(a), a.getLocation())) e.setDamage(e.getDamage() * 1.5);
         if (a != null && a != v && e.getDamageSource().getDirectEntity() instanceof AbstractArrow && a.getLocation().distance(v.getLocation()) >= 30) Feats.C_SNIPER.reach(a);
         return true;
