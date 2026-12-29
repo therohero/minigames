@@ -625,13 +625,14 @@ final class Cookies extends Game {
         }
         placed.add(b);
     }
-    /** TNT breaks towers, fences and sandstone. */
+    /** TNT breaks towers, fences and sandstone. Resistenz saves a quarter of the tower blocks per level, as an early forum post says. */
     @Override void explode(List<Block> blocks) {
         for (Team t : teams) {
             List<Integer> hit = new ArrayList<>();
             for (int i = 0; i < CELLS; i++) if (t.cell[i] && blocks.contains(cellBlock(t, i))) hit.add(i);
             Collections.shuffle(hit, RND);
-            for (int i : hit.subList(0, Math.min(BLAST, hit.size()))) { crumble(t, i); t.hurt = true; }
+            int n = Math.round(Math.min(BLAST, hit.size()) * (1 - .25f * t.up(Up.RESISTENZ)));
+            for (int i : hit.subList(0, n)) { crumble(t, i); t.hurt = true; }
         }
         blocks.removeIf(b -> !placed.contains(b));
         blocks.forEach(b -> { placed.remove(b); traps.remove(b); mines.remove(b); clouds.remove(b); });

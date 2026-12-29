@@ -21,7 +21,7 @@ final class CookieShop {
     enum Up {
         SPARSAMKEIT(0, 2, GOLD_NUGGET, "Sparsamkeit", new int[]{30, 75, 120}, "Olli spart zu <blue>10%</blue> einen Block ein.", "Olli spart zu <blue>20%</blue> einen Block ein.", "Olli spart zu <blue>30%</blue> einen Block ein."),
         TEMPO(0, 3, VILLAGER_SPAWN_EGG, "Geschwindigkeit", new int[]{20, 50, 100, 150}, "Olli baut <blue>10%</blue> schneller.", "Olli baut <blue>20%</blue> schneller.", "Olli baut <blue>30%</blue> schneller.", "Olli baut <blue>40%</blue> schneller."),
-        RESISTENZ(0, 4, OBSIDIAN, "Resistenz", new int[]{200, 350}, "Gegner erhalten beim Abbauen Abbaulähmung I.", "Gegner erhalten beim Abbauen Abbaulähmung II."),
+        RESISTENZ(0, 4, OBSIDIAN, "Resistenz", new int[]{200, 350}, "Gegner erhalten beim Abbauen Abbaulähmung I. TNT zerstört <blue>25%</blue> weniger am Turm.", "Gegner erhalten beim Abbauen Abbaulähmung II. TNT zerstört <blue>50%</blue> weniger am Turm."),
         TELEPORT(0, 5, LIGHT_WEIGHTED_PRESSURE_PLATE, "Tower-Teleport", new int[]{75, 100, 120}, "Teleportiert euch alle <blue>30</blue> Sekunden auf den Turm.", "Teleportiert euch alle <blue>20</blue> Sekunden auf den Turm.", "Teleportiert euch alle <blue>10</blue> Sekunden auf den Turm."),
         EFFIZIENZ(1, 2, IRON_PICKAXE, "Effizienz", new int[]{15, 50, 150}, "Dein Team erhält auf ihre Spitzhacken <blue>Effizienz I</blue>.", "Dein Team erhält auf ihre Spitzhacken <blue>Effizienz II</blue>.", "Dein Team erhält auf ihre Spitzhacken <blue>Effizienz III</blue>."),
         SCHNELLIGKEIT(1, 3, SUGAR, "Schnelligkeit", new int[]{150, 350}, "Dein Team erhält den Effekt <blue>Schnelligkeit I</blue>.", "Dein Team erhält den Effekt <blue>Schnelligkeit II</blue>."),
